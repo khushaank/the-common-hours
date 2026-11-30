@@ -139,7 +139,7 @@ test("slash menu omits toolbar formatting and retains every other insert command
   const view = editorTools("/", 1, 1);
   view.body.dispatchEvent(new Event("input"));
   const names = Array.from(view.query("#command-menu").children, button => button.dataset.command);
-  assert.deepEqual(names, ["image", "carousel", "file", "pdf", "entry", "poll", "footnote"]);
+  assert.deepEqual(names, ["image", "carousel", "file", "pdf", "entry", "footnote"]);
   for (const name of ["heading", "bold", "italic", "list", "numbered", "quote", "library", "video", "divider"]) {
     const removed = editorTools("/" + name, name.length + 1, name.length + 1);
     removed.body.dispatchEvent(new Event("input"));
@@ -147,10 +147,12 @@ test("slash menu omits toolbar formatting and retains every other insert command
   }
 });
 
-test("slash opens the poll in notes and articles and closes on outside clicks or unrelated typing", () => {
+test("the slash menu closes on outside clicks and keeps polls in Publish settings", async () => {
+  const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="entry-details"[\s\S]*?id="poll-settings"[\s\S]*?<\/dialog>/);
+  assert.doesNotMatch(html, /id="preview-prompt"/);
   for (const note of [false, true]) {
-    let opened = 0;
-    const view = editorTools("/", 1, 1, undefined, undefined, undefined, { poll() { opened++; } });
+    const view = editorTools("/", 1, 1, undefined, () => [{ slug: "article", title: "Article", published: true }]);
     if (note) view.note("/");
     const menu = view.query("#command-menu");
     view.body.dispatchEvent(new Event("input"));
@@ -161,17 +163,10 @@ test("slash opens the poll in notes and articles and closes on outside clicks or
     view.body.setSelectionRange(10, 10);
     view.body.dispatchEvent(new Event("input"));
     assert.equal(menu.hidden, true);
-    view.body.value = note ? "/poll" : "/p";
+    view.body.value = "/poll";
     view.body.setSelectionRange(view.body.value.length, view.body.value.length);
     view.body.dispatchEvent(new Event("input"));
-    if (!note) {
-      view.body.dispatchEvent({ type: "keydown", key: "ArrowUp", preventDefault() {} });
-      view.body.dispatchEvent({ type: "keydown", key: "ArrowUp", preventDefault() {} });
-      view.body.dispatchEvent({ type: "keydown", key: "ArrowDown", preventDefault() {} });
-    }
-    view.body.dispatchEvent({ type: "keydown", key: "Enter", preventDefault() {} });
-    assert.equal(opened, 1);
-    assert.equal(view.body.value, "");
+    assert.equal(menu.hidden, true);
   }
 });
 
@@ -386,6 +381,7 @@ test("layout keeps publishing settings opt-in and exposes one draft action", asy
 test("the Writing Desk shows one startup screen while checking a saved session", async () => {
   const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
   assert.match(html, /id="desk-loading"[^>]* role="status">/);
+  assert.match(html, /class="desk-loading-rail" aria-hidden="true"/);
   assert.match(html, /<form id="login"[^>]* hidden>/);
   const source = deskSource.slice(deskSource.indexOf("async function initializeDesk()"), deskSource.indexOf('login.addEventListener("submit"'));
   for (const saved of [null, { access_token: "test", refresh_token: "test", expires: Date.now() + 30000 }]) {
@@ -396,14 +392,14 @@ test("the Writing Desk shows one startup screen while checking a saved session",
     let rejectCheck;
     const check = new Promise((_, reject) => { rejectCheck = reject; });
     const loaded = runInNewContext(source + "\ninitializeDesk()", {
-      login, deskLoading, status, session: undefined, window: { isSecureContext: true },
+      login, deskLoading, deskStartupError: {}, status, session: undefined, window: { isSecureContext: true },
       getProjectOrigin() {}, sessionKey: () => "session", sessionStorage: { getItem: () => JSON.stringify(saved) },
       openVerifiedDesk: () => check, resetLogin() { login.hidden = false; },
     });
     if (saved) {
       assert.equal(login.hidden, true);
       assert.equal(deskLoading.hidden, false);
-      rejectCheck(new Error("Your session expired."));
+      rejectCheck(Object.assign(new Error("Your session expired."), { status: 401 }));
     }
     await loaded;
     assert.equal(login.hidden, false);
@@ -411,6 +407,28 @@ test("the Writing Desk shows one startup screen while checking a saved session",
     assert.equal(deskLoading.hidden, true);
     if (saved) assert.equal(status.textContent, "Your session expired.");
   }
+});
+
+test("a temporary startup failure offers retry and keeps the signed-in session", async () => {
+  const source = deskSource.slice(deskSource.indexOf("async function resumeDesk()"), deskSource.indexOf('login.addEventListener("submit"'));
+  const session = { access_token: "test" };
+  const deskStartupError = { hidden: true };
+  const deskLoading = { hidden: false };
+  let attempts = 0;
+  let retry;
+  await runInNewContext(source + "\nresumeDesk()", {
+    session, deskStartupError, deskLoading, storeSession() {},
+    openVerifiedDesk: async () => { if (++attempts === 1) throw new Error("Network unavailable."); },
+    resetLogin() { assert.fail("A connectivity error must leave the session available."); },
+    showFailure(panel, message, action) { assert.equal(panel, deskStartupError); retry = action; },
+    showDeskLoading() { deskLoading.hidden = false; },
+  });
+  assert.equal(deskStartupError.hidden, false);
+  assert.equal(typeof retry, "function");
+  await retry();
+  assert.equal(attempts, 2);
+  assert.equal(deskStartupError.hidden, true);
+  assert.equal(deskLoading.hidden, true);
 });
 
 test("a published entry can be copied to a draft and a saved draft is private by default", () => {

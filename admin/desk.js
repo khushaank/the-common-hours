@@ -17,6 +17,7 @@ if (window.top !== window.self) {
 const login = document.querySelector("#login");
 const deskLoading = document.querySelector("#desk-loading");
 const deskLoadingMessage = document.querySelector("#desk-loading-message");
+const deskStartupError = document.querySelector("#desk-start-error");
 const mfa = document.querySelector("#mfa");
 const setupMfa = document.querySelector("#start-mfa-setup");
 const verifyMfa = mfa.querySelector('[type="submit"]');
@@ -140,11 +141,6 @@ const editorTools = setupEditorTools(editor, api, {
   uploadMedia,
   download: async id => fetchAttachment(id, await sessionToken()),
   carousel: openCarousels,
-  poll() {
-    showSettings(true);
-    pollSettings.open = true;
-    pollQuestion.focus();
-  },
 }, () => posts, () => references);
 
 function syncPollChoices() {
@@ -1119,8 +1115,8 @@ async function openDesk() {
   const draft = drafts.find(row => row.slot === address.draft);
   let post;
   if (posts.some(row => row.id === address.post)) {
-    try { [post] = await api("posts?id=eq." + address.post); }
-    catch { status.textContent = "This entry could not load."; }
+    [post] = await api("posts?id=eq." + address.post);
+    if (!post) status.textContent = "This entry is no longer available.";
   }
   const restoreComposition = draft || post || address.compose;
   openEditor(post, draft && draftEntry(draft), address.compose === "note", address.local);
@@ -1172,10 +1168,10 @@ async function openVerifiedDesk() {
     adminRpc("can_start_desk_sign_in", {}),
     request("/auth/v1/user", { token }),
   ]);
-  if (allowed !== true) throw new Error("This account is not on the Writing Desk’s admin list.");
+  if (allowed !== true) throw Object.assign(new Error("This account is not on the Writing Desk’s admin list."), { status: 403 });
   const factors = (user.user ?? user).factors?.filter(item => item.status === "verified") || [];
   const factor = factors.find(item => item.factor_type === "totp" && mediaId.test(item.id));
-  if (!factor && factors.length) throw new Error("This account uses another verification method. Update its authenticator in Supabase.");
+  if (!factor && factors.length) throw Object.assign(new Error("This account uses another verification method. Update its authenticator in Supabase."), { status: 403 });
   showAuthenticatorStep(factor?.id, !factor);
 }
 
@@ -1233,7 +1229,7 @@ async function runSignIn(button, message, action) {
   showDeskLoading(message);
   await run(button, action);
   deskLoading.hidden = true;
-  if (desk.hidden && login.hidden && mfa.hidden) {
+  if (desk.hidden && login.hidden && mfa.hidden && deskStartupError.hidden) {
     form.hidden = false;
     button.focus();
   }
@@ -1251,7 +1247,7 @@ mfa.addEventListener("submit", event => {
   authenticatorCode.value = "";
   void runSignIn(event.submitter, "Verifying sign-in…", async () => {
     if (!verifiedSession(await sessionToken())) await verifyAuthenticator(code);
-    await openDesk();
+    await resumeDesk();
   });
 });
 
@@ -1266,12 +1262,7 @@ async function initializeDesk() {
     catch { /* Sign-in is still available if tab storage cannot be read. */ }
     if (saved?.access_token && saved?.refresh_token && Number.isFinite(saved.expires)) {
       session = saved;
-      try {
-        await openVerifiedDesk();
-      } catch (error) {
-        resetLogin();
-        status.textContent = error.message;
-      }
+      await resumeDesk();
     } else login.hidden = false;
   } catch (error) {
     status.textContent = window.isSecureContext
@@ -1281,6 +1272,26 @@ async function initializeDesk() {
     signIn.disabled = true;
   } finally {
     deskLoading.hidden = true;
+  }
+}
+
+async function resumeDesk() {
+  deskStartupError.hidden = true;
+  try {
+    await openVerifiedDesk();
+  } catch (error) {
+    if (!session || [401, 403].includes(error?.status)) {
+      resetLogin();
+      status.textContent = error?.message || "Sign in again to open the Writing Desk.";
+      return;
+    }
+    storeSession();
+    deskStartupError.hidden = false;
+    showFailure(deskStartupError, "The Writing Desk could not finish loading.", async () => {
+      showDeskLoading("Opening the Writing Desk…");
+      try { await resumeDesk(); }
+      finally { deskLoading.hidden = true; }
+    });
   }
 }
 
@@ -1296,11 +1307,7 @@ login.addEventListener("submit", event => {
       if (error.status === 429) throw new Error("Too many attempts. Wait a moment and try again.");
       throw error;
     }
-    try { await openVerifiedDesk(); }
-    catch (error) {
-      resetLogin();
-      throw error;
-    }
+    await resumeDesk();
   });
 });
 

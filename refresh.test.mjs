@@ -8,7 +8,7 @@ import { photoTitle } from "./shared/photo-text.js";
 const template = await readFile(new URL("./blog/index.html", import.meta.url), "utf8");
 const photosSource = await readFile(new URL("./blog/photos.js", import.meta.url), "utf8");
 
-test("prebuilt pages render readable content without a page preloader or fallback hero", () => {
+test("prebuilt pages include a loading skeleton alongside the readable snapshot", () => {
   const pages = renderPublicPages(template, { posts: [], photos: [], images: new Map(), files: new Map() });
   const home = pages.get("index.html");
   assert.doesNotMatch(home, /src="cover\.jpg"/);
@@ -18,7 +18,7 @@ test("prebuilt pages render readable content without a page preloader or fallbac
   assert.doesNotMatch(home, /id="script-notice"/);
   assert.match(home, /id="site-notice"[^>]*hidden/);
   assert.match(home, /<noscript><dialog[^>]+open[^>]+JavaScript unavailable/);
-  assert.doesNotMatch(home, /data-skeleton=/);
+  assert.match(home, /class="content-skeleton" role="status"[\s\S]+class="skeleton-main"[\s\S]+class="skeleton-sidebar"/);
 });
 
 test("the featured photo and footer navigation are available in the initial homepage HTML", () => {
@@ -120,7 +120,7 @@ test("startup notices appear on script failure but stay hidden on a saved page",
   const notice = { hidden: true, querySelector: selector => selector === "p" ? label : { addEventListener: listen("close:") } };
   runInNewContext(code, {
     navigator: { onLine: false }, window: { addEventListener: listen("window:") },
-    document: { querySelector: selector => selector === "#site-notice" ? notice : { addEventListener: listen("script:") },
+    document: { querySelector: selector => selector === "#site-notice" ? notice : null,
       documentElement: { hasAttribute: name => name === "data-offline-copy" } },
   });
   assert.equal(notice.hidden, true);

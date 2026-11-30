@@ -11,6 +11,12 @@ mark[data-mark] { color: inherit; }
 [data-mark="rose"] { background-color: #f9d9df; }
 [data-mark="blue"] { background-color: #d3e6fc; }
 
+.skeleton-bar { display: block; height: .85rem; border-radius: 4px; background: var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar { animation: skeleton-fade 1.15s ease-in-out infinite alternate; }
+}
+@keyframes skeleton-fade { to { opacity: .52; } }
+
 .shortcut-dialog, .unexpected-error, .site-notice {
   border: 1px solid var(--line);
   border-radius: 12px;

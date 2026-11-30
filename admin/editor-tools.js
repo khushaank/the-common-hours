@@ -42,6 +42,7 @@ export async function encodeImage(file) {
 const markdownLabel = text => text.replace(/[\\[\]*_`<>&]/g, "\\$&").replace(/[\r\n]+/g, " ");
 const imageTypes = [...allowedImages].join(",");
 const toolbarFormats = [
+  ["@carousel", "Photo carousel"],
   ["list", "Bulleted list", "- List item"],
   ["numbered", "Numbered list", "1. List item"],
   ["quote", "Quote", "> Quote"],
@@ -61,7 +62,6 @@ const commands = [
   ["file", "File"],
   ["pdf", "PDF"],
   ["entry", "Link to entry"],
-  ["poll", "Reader poll"],
   ["footnote", "Footnote", "^[Footnote text]"],
 ];
 
@@ -212,7 +212,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       matches = getEntries().filter(entry => entry.published && !entry.is_note &&
         [entry.slug, entry.title].some(field => field.toLowerCase().includes(query)))
         .slice(0, 12).map(entry => [entry.slug, entry.title, entry]);
-      if ("poll".startsWith(query)) matches.unshift(commands.find(([key]) => key === "poll"));
     } else if (trigger === "@") {
       const saved = getReferences().filter(ref => ref.alias.startsWith(query) || ref.label.toLowerCase().startsWith(query));
       const entries = getEntries().filter(entry => entry.published && query &&
@@ -356,11 +355,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   function choose([type, name, template], selected = "") {
     const { start, end } = command;
     closeMenu();
-    if (type === "poll" && !template) {
-      replace("", start, end);
-      attachments.poll();
-      return;
-    }
     if (type === "@carousel" || type === "carousel" && !note) {
       addCarousel(start, end);
       return;
@@ -740,9 +734,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
   });
   function renderPreview() {
-    const prompt = document.querySelector("#preview-prompt");
-    prompt.textContent = editor.elements.namedItem("reader_prompt").value.trim();
-    prompt.hidden = !prompt.textContent;
     const value = body.value;
     try {
       if (value !== previousBody) {

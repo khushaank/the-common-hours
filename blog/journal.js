@@ -1,7 +1,6 @@
 import { pageHref, pageParams } from "./page-url.js";
 import { url, publishableKey } from "./config.js";
 import { allRows, escape, fetchAttachment, markdownMarker, missingColumn, missingFeature, readMediaImage, request, showFailure, table } from "./common.js";
-import { mountReaderPoll } from "./reader-poll.js";
 import { publicData } from "./public-cache.js";
 import { archiveTitle, commentCards, grouped, publicationRevision, renderArchive, renderLatest, renderNoteDetail, renderNotes, renderPostNavigation, renderRecentNotes, renderSidebar, renderTopics } from "./archive.js";
 import { seriesDirectory, seriesEntries, seriesMembership, seriesNavigation } from "./series.js";
@@ -78,12 +77,7 @@ async function fetchPublicPosts() {
       const posts = await allRows(get, "posts?select=" + fields + extra + filter);
       if (!posts.some(post => post.is_note)) return posts;
       const noteFields = "&published=eq.true&is_note=eq.true&order=id.asc";
-      let notes;
-      try { notes = await allRows(get, "posts?select=id,body,poll" + noteFields); }
-      catch (error) {
-        if (!missingColumn(error)) throw error;
-        notes = await allRows(get, "posts?select=id,body" + noteFields);
-      }
+      const notes = await allRows(get, "posts?select=id,body" + noteFields);
       const details = new Map(notes.map(note => [note.id, note]));
       return posts.map(post => post.is_note ? { ...post, ...details.get(post.id) } : post);
     }
@@ -217,7 +211,6 @@ async function renderPost(posts, index, firstBody) {
   const previousNext = renderPostNavigation(posts, post);
   if (post.is_note) {
     if (!retain) content.innerHTML = renderNoteDetail(post, dateLabel);
-    mountReaderPoll(content.querySelector(".note-detail-layout .article"), post);
     const existingNav = content.querySelector(".note-detail-layout + .post-nav");
     if (existingNav) existingNav.outerHTML = previousNext;
     else content.querySelector(".note-detail-layout").insertAdjacentHTML("afterend", previousNext);
@@ -249,7 +242,6 @@ async function renderPost(posts, index, firstBody) {
     <button>Submit comment</button><p class="status" role="status" id="comment-status"></p></form>`);
   discussion.hidden = false;
   const bodyElement = document.querySelector("#entry-body");
-  mountReaderPoll(bodyElement.closest(".article"), post);
   if (retain) {
     if (bodyElement.querySelector("[data-player], .video-poster")) {
       void import("./rich.js").then(({ enhanceVideos }) => enhanceVideos(bodyElement)).catch(() => {});
@@ -379,8 +371,6 @@ async function start() {
         currentFeed.replaceWith(template.content);
       } else content.innerHTML = renderNotes(posts, dateLabel);
     }
-    const notes = posts.filter(post => post.is_note);
-    content.querySelectorAll(".notes-feed .note-copy").forEach((note, index) => mountReaderPoll(note, notes[index]));
     return;
   }
   if (unchanged && !slug) {
@@ -397,7 +387,7 @@ async function start() {
     const group = target?.closest("details.series-group");
     if (group) {
       group.open = true;
-      group.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => group.scrollIntoView({ block: "nearest" }));
     }
     return;
   }
@@ -450,7 +440,7 @@ async function load() {
         !document.documentElement.hasAttribute("data-offline-copy")) {
       sidebar.replaceChildren();
       delete content.dataset.prerendered;
-      showFailure(content, "The latest entries could not load.", load, "Try again", true);
+      showFailure(content, "The latest entries could not load.", load);
     } else if (content.dataset.prerendered && content.dataset.refreshPending === undefined) {
       if (document.documentElement?.hasAttribute("data-offline-copy")) return;
       const status = document.createElement("div");
@@ -458,7 +448,7 @@ async function load() {
       status.className = "unexpected-error";
       content.after(status);
       showFailure(status, "The latest updates could not load. You can still read this published copy.", load, "Try again", () => status.remove());
-    } else showFailure(content, "The journal could not load. Try again.", load, "Try again", true);
+    } else showFailure(content, "The journal could not load. Try again.", load);
   } finally {
     content.removeAttribute("data-check-publication");
     delete content.dataset.refreshPending;

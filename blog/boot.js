@@ -6,8 +6,18 @@
   function javascriptFailed() {
     if (shown) return;
     shown = true;
+    const content = document.querySelector("#content");
     const waiting = navigator.onLine && !document.documentElement.hasAttribute("data-offline-copy") &&
-      document.querySelector("#content[data-check-publication]");
+      content?.hasAttribute("data-check-publication");
+    if (waiting) {
+      content.querySelector(".published-copy")?.remove();
+      document.querySelector("#sidebar")?.replaceChildren();
+    }
+    if (content) {
+      content.removeAttribute("data-check-publication");
+      content.removeAttribute("data-refresh-pending");
+      content.setAttribute("aria-busy", "false");
+    }
     text.textContent = waiting ? "The journal’s JavaScript could not load. Reload to see the latest entries." :
       "The journal’s JavaScript could not load. You can still read and browse.";
     notice.hidden = false;
