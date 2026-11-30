@@ -36,6 +36,9 @@ test("static pages contain readable content, public links, safe formatting, and 
   assert.match(article, /<h2>Comments<\/h2>[\s\S]+Approved &amp; visible/);
   assert.doesNotMatch(article, /id="comment-form"/);
   for (const name of ["index", "archive", "start"]) assert.match(pages.get(name + ".html"), /href="entry-first-entry"/);
+  assert.match(pages.get("index.html"), /data-check-publication[\s\S]+Recent notes[\s\S]+Blog archive/);
+  assert.doesNotMatch(pages.get("index.html"), /sidebar-topics/);
+  assert.match(pages.get("archive.html"), /href="topics">Topics/);
   const topics = pages.get("topics.html");
   assert.doesNotMatch(topics, /Notes<span>/);
   assert.doesNotMatch(topics, /href="entry-first-entry"/);
@@ -66,32 +69,44 @@ test("static pages contain readable content, public links, safe formatting, and 
   assert.equal(new Set(canonicals).size, canonicals.length);
 });
 
-test("a failed live refresh preserves the published copy and exposes retry", async () => {
+test("a failed publication check keeps copies offline and offers retry online without showing stale entries", async () => {
   const source = await readFile(new URL("./blog/journal.js", import.meta.url), "utf8");
   const load = source.slice(source.indexOf("async function load()"), source.indexOf("\nif (isJournal"));
-  let retry;
-  let busy;
-  let status;
-  const content = { dataset: { prerendered: "true" }, setAttribute: (_, value) => { busy = value; }, after: value => { status = value; } };
-  await runInNewContext(load + "\nload()", {
-    content, offline: () => false,
-    location: { search: "" },
-    document: { querySelector: () => null, createElement: () => ({}) },
-    start: async () => { throw new Error("Network unavailable"); },
-    showFailure: (element, message, action) => { assert.equal(element, status); assert.match(message, /still read this published copy/); retry = action; },
-  });
-  assert.equal(content.dataset.prerendered, "true");
-  assert.equal(content.dataset.refreshPending, undefined);
-  assert.equal(status.id, "refresh-status");
-  assert.equal(busy, "false");
-  assert.equal(typeof retry, "function");
+  for (const onLine of [true, false]) {
+    let retry;
+    let status;
+    let sidebarCleared = false;
+    const content = {
+      dataset: { prerendered: "true" }, "data-check-publication": "",
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+      setAttribute(name, value) { this[name] = value; },
+      after(value) { status = value; },
+    };
+    await runInNewContext(load + "\nload()", {
+      content, navigator: { onLine }, location: { search: "" },
+      document: { documentElement: { hasAttribute: () => false }, querySelector: () => null, createElement: () => ({}) },
+      sidebar: { replaceChildren() { sidebarCleared = true; } },
+      start: async () => { throw new Error("Network unavailable"); },
+      showFailure: (element, message, action) => {
+        assert.equal(element, onLine ? content : status);
+        assert.match(message, onLine ? /latest entries could not load/ : /still read this published copy/);
+        retry = action;
+      },
+    });
+    assert.equal(content.dataset.prerendered, onLine ? undefined : "true");
+    assert.equal(sidebarCleared, onLine);
+    assert.equal(content.hasAttribute("data-check-publication"), false);
+    assert.equal(content["aria-busy"], "false");
+    assert.equal(typeof retry, "function");
+  }
 });
 
 test("a successful refresh keeps the published marker when the published DOM is retained", async () => {
   const source = await readFile(new URL("./blog/journal.js", import.meta.url), "utf8");
   const load = source.slice(source.indexOf("async function load()"), source.indexOf("\nif (isJournal"));
   for (const retained of [true, false]) {
-    const content = { dataset: { prerendered: "true" }, querySelector: () => retained, setAttribute(name, value) { this[name] = value; } };
+    const content = { dataset: { prerendered: "true" }, querySelector: () => retained, removeAttribute() {}, setAttribute(name, value) { this[name] = value; } };
     await runInNewContext(load + "\nload()", {
       content, location: { search: "" }, document: { querySelector: () => null }, start: async () => {},
       view: null, offline: () => false, loadCarousels: async () => {}, publicCarousel() {}, publicImage() {}, publicCarouselCover() {},

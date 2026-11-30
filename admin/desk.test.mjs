@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 import { noteReferenceLimit, readNote, writeNote } from "../shared/note.js";
+import { hasMarkdownFormatting, highlightColors, inkColors, renderMarkup, renderNoteText } from "../shared/rich.js";
 
 const source = await readFile(new URL("./editor-tools.js", import.meta.url), "utf8");
 const deskSource = await readFile(new URL("./desk.js", import.meta.url), "utf8");
@@ -47,11 +48,15 @@ function editorTools(value, start = 0, end = value.length, getReferences, getEnt
     document, Event, URL,
     allowedImages: new Set(), async readMediaImage() {}, imageSource() {}, createVisualEditor: () => ({}), renderText() {},
     loadLibrary: async () => ({ setupImageLibrary: () => openLibrary }),
-    noteReferenceLimit, readNote, writeNote,
+    noteReferenceLimit, readNote, writeNote, highlightColors, inkColors, renderNoteText,
   });
   const tools = setup(editor, () => {}, attachments, getEntries, getReferences);
   const format = key => query(".format-tools").dispatchEvent({ type: "click", target: { closest: () => ({ dataset: { format: key } }) } });
-  return { body, query, tools, format, document };
+  function note(text) {
+    tools.setNote(true, text);
+    query("#write-mode").dispatchEvent(new Event("click"));
+  }
+  return { body, query, tools, format, note, document };
 }
 
 test("toolbar formats only the selection and keeps slash command insertion working", () => {
@@ -76,6 +81,15 @@ test("toolbar formats only the selection and keeps slash command insertion worki
   assert.equal(slash.body.value, "^[Footnote text]");
 });
 
+test("paste recognizes formatted Markdown and leaves ordinary text and bare links alone", () => {
+  for (const text of ["## Heading", "**Bold** and *italic*", "- First\n- Second", "[Link](https://example.com)", "`code`", "A note^[Detail]"]) {
+    assert.equal(hasMarkdownFormatting(text), true, text);
+  }
+  for (const text of ["Ordinary text", "First line\nSecond line", "https://example.com", "An unmatched *"]) {
+    assert.equal(hasMarkdownFormatting(text), false, text);
+  }
+});
+
 test("heading dropdown changes complete lines, replaces existing headings, and restores paragraphs", () => {
   const view = editorTools("Before\n## A heading\nAfter", 12, 15);
   const dropdown = view.query("#block-format");
@@ -95,6 +109,32 @@ test("heading dropdown changes complete lines, replaces existing headings, and r
   assert.equal(prevented, false);
 });
 
+test("formatting shortcuts work in Markdown for entries and long notes", () => {
+  for (const note of [false, true]) {
+    const view = editorTools("Text " + "more ".repeat(120));
+    if (note) view.note(view.body.value);
+    for (const [key, expected] of [["b", "**Text**"], ["i", "*Text*"], ["u", "[Text]{underline}"]]) {
+      view.body.setSelectionRange(0, 4);
+      let prevented = false;
+      const event = { type: "keydown", key, ctrlKey: true, preventDefault() { prevented = true; } };
+      view.body.dispatchEvent(event);
+      assert.equal(prevented, true);
+      assert.ok(view.body.value.startsWith(expected + " more"));
+      view.body.dispatchEvent(event);
+      assert.ok(view.body.value.startsWith("Text more"));
+    }
+    assert.equal(view.query("#word-count").textContent, "121 words");
+  }
+});
+
+test("text decorations render in notes and articles using the shared palette", () => {
+  const markdown = "[[[**Text**]{underline}]{ink-purple}]{mark-mint}";
+  for (const render of [renderMarkup, renderNoteText]) {
+    assert.match(render(markdown), /<mark data-mark="mint"><span data-ink="purple"><u><strong>Text<\/strong><\/u><\/span><\/mark>/);
+    assert.doesNotMatch(render('[x]{ink-other}<img src=x>'), /<img |data-ink/);
+  }
+});
+
 test("slash menu omits toolbar formatting and retains every other insert command", () => {
   const view = editorTools("/", 1, 1);
   view.body.dispatchEvent(new Event("input"));
@@ -111,7 +151,7 @@ test("slash opens the poll in notes and articles and closes on outside clicks or
   for (const note of [false, true]) {
     let opened = 0;
     const view = editorTools("/", 1, 1, undefined, undefined, undefined, { poll() { opened++; } });
-    if (note) view.tools.setNote(true, "/");
+    if (note) view.note("/");
     const menu = view.query("#command-menu");
     view.body.dispatchEvent(new Event("input"));
     assert.equal(menu.hidden, false);
@@ -170,14 +210,14 @@ test("an @ shortcut inserts the saved label and URL at the caret", () => {
   assert.equal(view.body.value, "See [Harvey](<https://example.test/harvey>)");
 });
 
-test("the note slash picker links published articles without using the note's character limit", () => {
+test("the note slash picker links published articles without including references in the body text", () => {
   const text = "A quick thought. /field notes";
   const view = editorTools(text, text.length, text.length, undefined, () => [
     { slug: "field-notes", title: "Field Notes", published: true },
     { slug: "next", title: "More Field Notes", published: false },
     { slug: "short-note", title: "Field Notes follow-up", is_note: true, published: true },
   ]);
-  view.tools.setNote(true, text);
+  view.note(text);
   view.body.dispatchEvent({ type: "input" });
   assert.equal(view.query("#command-menu").children.length, 1);
   view.body.dispatchEvent({ type: "keydown", key: "Enter", preventDefault() {} });
@@ -190,7 +230,7 @@ test("Enter on the note @image command opens Media Library and replaces the comm
   const image = { id: "12345678-1234-1234-1234-123456789abc", alt: "River" };
   let choosePhoto;
   const view = editorTools(text, text.length, text.length, undefined, undefined, pick => { choosePhoto = pick; });
-  view.tools.setNote(true, text);
+  view.note(text);
   view.body.dispatchEvent({ type: "input" });
   assert.equal(view.query("#command-menu").children[0].dataset.command, "@image");
   let prevented = false;
@@ -327,7 +367,9 @@ test("layout keeps publishing settings opt-in and exposes one draft action", asy
   assert.match(html, /<section[^>]+id="entry-details"[^>]+hidden>/);
   assert.match(html, /id="entry-type"[^>]*><option value="articles" selected>Articles/);
   assert.equal(html.match(/value="draft" formnovalidate/g).length, 1);
-  assert.match(html, /class="editor-mode[^"]*"[^>]*>[\s\S]*?id="preview-mode" aria-pressed="true"[\s\S]*?id="edit-entry-settings"/);
+  assert.match(html, /class="editor-mode[^"]*"[^>]*>[\s\S]*?id="preview-mode" aria-pressed="true"/);
+  assert.match(html, /class="editor-toolbar"[\s\S]*?id="word-count"[\s\S]*?id="draft-status"/);
+  assert.doesNotMatch(html, /compose-footer|preview-meta/);
   assert.doesNotMatch(html, /name="(?:paired_photo|photo_essay|collection|collection_intro)"|id="entry-actions"/);
   assert.match(html, /id="entry-heading">Untitled<\/span><button[^>]+id="edit-entry-title"/);
   assert.match(html, /<textarea[^>]+id="editor-title"[^>]+hidden/);
@@ -402,7 +444,8 @@ test("publish validation reports each invalid field and accepts a blank generate
   });
   const invalid = { title: "", body: "", tag: "", published_on: "", slug: "bad slug" };
   assert.deepEqual([...validate(invalid).keys()], ["title", "body", "tag", "published_on", "slug"]);
-  assert.equal(validate({ ...invalid, is_note: true, body: "x".repeat(501) }).get("body"), "Use 500 characters or fewer for the note.");
+  assert.equal(validate({ ...invalid, is_note: true, body: "x".repeat(6500), note_number: "009" }).has("body"), false);
+  assert.equal(validate({ ...invalid, is_note: true, body: "Text", note_number: "-1" }).has("note_number"), true);
   assert.equal(validate({ title: "A title", body: "Body", tag: "Notes, AI", published_on: "2026-11-23", slug: "a-title", excerpt: "" }).size, 0);
 });
 

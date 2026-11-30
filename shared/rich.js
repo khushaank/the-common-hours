@@ -11,6 +11,34 @@ const assetId = (url, prefix) => url.startsWith(prefix) && mediaId.test(url.slic
 md.validateLink = url => /^https:\/\//i.test(url) || /^#[a-z0-9_-]+$/i.test(url) || /^\?post=[a-z0-9-]{1,120}$/.test(url) ||
   Boolean(assetId(url, "media:") || assetId(url, "attachment:"));
 
+export const inkColors = Object.freeze({ red: "#a42436", blue: "#1e5194", green: "#32613b", purple: "#684292" });
+export const highlightColors = Object.freeze({ yellow: "#fae69b", mint: "#ccebd7", rose: "#f9d9df", blue: "#d3e6fc" });
+
+md.inline.ruler.after("link", "text_decoration", (state, silent) => {
+  if (state.src[state.pos] !== "[") return false;
+  const end = state.md.helpers.parseLinkLabel(state, state.pos, false);
+  if (end < 0 || state.src[end + 1] !== "{") return false;
+  const match = /^\{(underline|(?:ink|mark)-[a-z]+)\}/.exec(state.src.slice(end + 1, end + 19));
+  if (!match) return false;
+  const name = match[1];
+  const [kind, color] = name.split("-");
+  if (kind === "ink" && !Object.hasOwn(inkColors, color) ||
+      kind === "mark" && !Object.hasOwn(highlightColors, color)) return false;
+  if (!silent) {
+    const tag = kind === "underline" ? "u" : kind === "ink" ? "span" : "mark";
+    const open = state.push("text_decoration_open", tag, 1);
+    if (color) open.attrSet("data-" + kind, color);
+    const max = state.posMax;
+    state.pos++;
+    state.posMax = end;
+    state.md.inline.tokenize(state);
+    state.posMax = max;
+    state.push("text_decoration_close", tag, -1);
+  }
+  state.pos = end + 1 + match[0].length;
+  return true;
+});
+
 md.renderer.rules.image = (tokens, index, options, env, self) => {
   const token = tokens[index];
   const alt = self.renderInlineAsText(token.children, options, env);
@@ -143,6 +171,14 @@ export function mediaReferences(body) {
 }
 
 export const renderMarkup = (body, environment) => md.render(body.startsWith(markdownMarker) ? body.slice(markdownMarker.length) : body, environment);
+export function hasMarkdownFormatting(text) {
+  return md.parse(text, {}).some(token =>
+    (token.nesting === 1 && token.type !== "paragraph_open") ||
+    ["fence", "code_block", "hr", "video", "carousel"].includes(token.type) ||
+    token.children?.some(inline => inline.nesting === 1 && inline.info !== "auto" ||
+      ["code_inline", "image", "footnote_ref"].includes(inline.type)));
+}
+
 export const renderNoteText = text => md.renderInline(text, { note: true });
 
 export function plainNoteText(text) {

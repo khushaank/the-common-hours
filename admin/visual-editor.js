@@ -1,5 +1,5 @@
 import Turndown from "./turndown.js";
-import { loadImageSlot, renderMarkup } from "./rich.js";
+import { hasMarkdownFormatting, highlightColors, inkColors, loadImageSlot, renderMarkup, renderNoteText } from "./rich.js";
 import { carouselMarkup } from "./carousel.js";
 import { linkIcon } from "./link-icons.js";
 
@@ -14,6 +14,31 @@ converter.addRule("attachment", {
   replacement: (content, node) => "[" + content + "](attachment:" + node.dataset.attachment + ")",
 });
 converter.addRule("strike", { filter: ["s", "del", "strike"], replacement: content => "~~" + content + "~~" });
+function paletteName(value, palette) {
+  const channels = /^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/.exec(value);
+  const hex = channels ? "#" + channels.slice(1).map(channel => Number(channel).toString(16).padStart(2, "0")).join("") : value?.toLowerCase();
+  return Object.keys(palette).find(name => palette[name] === hex);
+}
+
+converter.addRule("textDecoration", {
+  filter: node => node.matches("u, mark, font[color], span[data-ink], span[style], b[style], i[style]"),
+  replacement: (content, node) => {
+    const style = document.createElement("span").style;
+    style.cssText = node.getAttribute("style") || "";
+    const ink = paletteName(style.color || node.getAttribute("color"), inkColors) ||
+      (Object.hasOwn(inkColors, node.dataset.ink) && node.dataset.ink);
+    const mark = paletteName(style.backgroundColor, highlightColors) ||
+      (Object.hasOwn(highlightColors, node.dataset.mark) && node.dataset.mark) || (node.tagName === "MARK" && "yellow");
+    if (node.tagName === "B" && style.fontWeight !== "normal" && style.fontWeight !== "400" ||
+        style.fontWeight === "bold" || Number(style.fontWeight) >= 600) content = "**" + content + "**";
+    if (node.tagName === "I" || style.fontStyle === "italic") content = "*" + content + "*";
+    if (style.textDecorationLine.includes("line-through")) content = "~~" + content + "~~";
+    if (node.tagName === "U" || style.textDecorationLine.includes("underline")) content = "[" + content + "]{underline}";
+    if (ink) content = "[" + content + "]{ink-" + ink + "}";
+    if (mark) content = "[" + content + "]{mark-" + mark + "}";
+    return content;
+  },
+});
 converter.addRule("listStyle", {
   filter: node => node.matches("ul.square-list > li, ol[type=a] > li"),
   replacement: (content, node) => {
@@ -78,7 +103,23 @@ export function visualMarkdown(target) {
   return [converter.turndown(copy), ...notes].filter(Boolean).join("\n\n");
 }
 
-export function createVisualEditor(target, loadImage) {
+export function clipboardMarkdown(clipboard, text) {
+  const markdown = clipboard?.getData("text/markdown");
+  if (markdown) return markdown;
+  const html = clipboard?.getData("text/html");
+  if (html) {
+    const fragment = document.createElement("template");
+    fragment.innerHTML = html;
+    fragment.content.querySelectorAll("script, style, noscript, iframe, object, button").forEach(node => node.remove());
+    if (fragment.content.querySelector("h1, h2, h3, h4, h5, h6, strong, b, em, i, u, mark, font[color], span[data-ink], span[style], s, del, a[href], blockquote, ul, ol, table, hr") ||
+        fragment.content.querySelector("code") && !hasMarkdownFormatting(text)) {
+      return converter.turndown(fragment.content);
+    }
+  }
+  return hasMarkdownFormatting(text) ? text : "";
+}
+
+export function createVisualEditor(target, loadImage, isNote) {
   let remembered;
   const selection = () => document.getSelection();
   const remember = () => {
@@ -93,6 +134,11 @@ export function createVisualEditor(target, loadImage) {
   target.addEventListener("paste", event => {
     event.preventDefault();
     const text = event.clipboardData?.getData("text/plain") || "";
+    const markdown = clipboardMarkdown(event.clipboardData, text);
+    if (markdown) {
+      insert(markdown, range());
+      return;
+    }
     const icon = linkIcon(text);
     if (!icon) {
       document.execCommand("insertText", false, text);
@@ -121,28 +167,30 @@ export function createVisualEditor(target, loadImage) {
     selection().addRange(target.contains(saved.commonAncestorContainer) ? saved : range());
   }
 
+  function insert(markdown, start) {
+    if (!markdown) {
+      restore(start);
+      if (!start.collapsed) document.execCommand("delete");
+      return;
+    }
+    const fragment = document.createElement("template");
+    fragment.innerHTML = isNote() ? renderNoteText(markdown) : renderMarkup(markdown, { docId: crypto.randomUUID(), editable: true });
+    for (const item of fragment.content.querySelectorAll(".media-slot, .video, .footnote-ref, .footnotes")) {
+      item.contentEditable = "false";
+    }
+    const inline = markdown === markdown.trim() && fragment.content.firstElementChild?.tagName === "P" &&
+      fragment.content.children.length === 1;
+    restore(start);
+    document.execCommand("insertHTML", false, inline ? fragment.content.firstElementChild.innerHTML : fragment.innerHTML);
+    for (const image of target.querySelectorAll("[data-image][aria-busy]:empty")) void loadImageSlot(image, loadImage);
+  }
+
   return {
     range,
+    insert,
     format(command, value) {
       restore(range());
       document.execCommand(command, false, value);
-    },
-    insert(markdown, start) {
-      if (!markdown) {
-        restore(start);
-        if (!start.collapsed) document.execCommand("delete");
-        return;
-      }
-      const fragment = document.createElement("template");
-      fragment.innerHTML = renderMarkup(markdown, { docId: crypto.randomUUID(), editable: true });
-      for (const item of fragment.content.querySelectorAll(".media-slot, .video, .footnote-ref, .footnotes")) {
-        item.contentEditable = "false";
-      }
-      const inline = markdown === markdown.trim() && fragment.content.firstElementChild?.tagName === "P" &&
-        fragment.content.children.length === 1;
-      restore(start);
-      document.execCommand("insertHTML", false, inline ? fragment.content.firstElementChild.innerHTML : fragment.innerHTML);
-      for (const image of target.querySelectorAll("[data-image][aria-busy]:empty")) void loadImageSlot(image, loadImage);
     },
   };
 }

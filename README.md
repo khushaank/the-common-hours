@@ -41,8 +41,9 @@ addresses still work. The archive has 15 entries per page and separate
 pages for years, months, and topics, all browsable without JavaScript.
 The Featured Photo slideshow, full-text search, comment submission, and the
 contact form use JavaScript. The privacy page includes an email link.
-The HTML copy refreshes with each workflow run, including the six-hour schedule;
-the app continues to load current public data. Unpublishing an entry, comment, or photo
+The HTML copy refreshes with each workflow run, including the six-hour schedule.
+Online readers wait for current entries before the journal shows them.
+Unpublishing an entry, comment, or photo
 also requires a successful **Publish journal** run to remove its HTML/image copy.
 Published attachments are copied as binary downloads with their original link
 labels as filenames. Only files readable with the public key and referenced by
@@ -80,16 +81,16 @@ drafts. **Save draft** on a published entry creates a private copy with a
 with the link access to that saved copy for up to 24 hours. Use **↑** and **↓**
 to move through Entries and **Enter** to open the highlighted item. Refresh
 restores the selected row or the open editor. The editor opens in editable
-**Preview** mode. Use the toggle beside the title to switch to **Markdown** and
-the gear to open **Publish settings**.
+**Preview** mode. Use the toolbar toggle to switch to **Markdown** and the gear
+beside the publish controls to open **Publish settings** over the writing area.
 Leave the excerpt blank to generate it from the body when publishing. **Comments** shows
 all comments, with Published and Pending filters; privacy requests stay in Inbox.
 
 Dashboard uses the existing daily traffic totals and each entry’s publication
 date. No new database migration is required for this layout.
 
-**New note** opens a short, title-free composer. Notes support up to 500
-characters and can be saved as drafts. Published notes appear at `/notes`
+**New note** opens the full-size, title-free editor. Notes can be saved as
+drafts. Published notes appear at `/notes`
 and keep their individual links. The Journal shows the three most recent notes
 beside the latest articles.
 Apply [`supabase/upgrade-notes-and-photos.sql`](supabase/upgrade-notes-and-photos.sql)
@@ -120,6 +121,10 @@ Apply [the reusable carousels upgrade](supabase/reusable-carousels.sql) before
 deploying this version. It assigns existing public Notes a permanent number.
 Apply [the carousel order and cover upgrade](supabase/carousel-order-and-cover.sql)
 after that schema to enable those controls.
+Apply [the expanded Note editor upgrade](supabase/expand-note-editor.sql) before
+deploying the new editor. It removes the Notes-specific text cap and lets you
+reuse a vacant note number in **Publish settings**. Leaving the field blank
+keeps an existing number or assigns the next available sequence number.
 After deploying the reader and Writing Desk, run [the existing photo
 grouping script](supabase/group-existing-note-photos.sql) and publish again.
 Article comments still use the existing moderation workflow.

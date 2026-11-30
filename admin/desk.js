@@ -2,6 +2,7 @@ import { getProjectOrigin } from "./config.js";
 import { allRows, fetchAttachment, journalToday, listAttachments, markdownMarker, mediaId, missingColumn, missingFeature, readMediaImage, removeAttachment, request, showFailure, table, uploadAttachment } from "./common.js";
 import { articleTopics, entryTags } from "./text.js";
 import { readNote, writeNote } from "./note.js";
+import { plainNoteText } from "./rich.js";
 import { entryExcerpt, isSupportedImage, setupEditorTools, uploadImage } from "./editor-tools.js";
 import { setupPhotoTools } from "./photo-tools.js";
 import { setupShortcuts } from "./keyboard.js";
@@ -40,6 +41,8 @@ const search = document.querySelector("#find-entry");
 const entryFilter = document.querySelector("#entry-filter");
 const entryType = document.querySelector("#entry-type");
 const inbox = document.querySelector("#privacy-requests");
+const draftIndicator = document.querySelector("#draft-indicator");
+const draftIcon = draftIndicator.querySelector("path");
 const draftStatus = document.querySelector("#draft-status");
 const deskMenu = document.querySelector("#desk-menu");
 const deskNav = document.querySelector("#desk-nav");
@@ -52,6 +55,15 @@ function syncNavigation() {
 }
 wide.addEventListener("change", syncNavigation);
 syncNavigation();
+const compactEditor = matchMedia("(max-width: 600px)");
+const formatTools = document.querySelector("#format-tools");
+function syncFormatting() {
+  if (formatTools.matches(":popover-open")) formatTools.hidePopover();
+  if (compactEditor.matches) formatTools.setAttribute("popover", "auto");
+  else formatTools.removeAttribute("popover");
+}
+compactEditor.addEventListener("change", syncFormatting);
+syncFormatting();
 const collapseRail = document.querySelector("#collapse-rail");
 collapseRail.addEventListener("click", () => {
   const collapsed = document.body.classList.toggle("rail-collapsed");
@@ -76,9 +88,10 @@ const pollOptionsField = editor.elements.namedItem("poll_options");
 const pollChoices = document.querySelector("#poll-choices");
 const addPollOption = document.querySelector("#poll-add-option");
 function showSettings(open) {
+  if (open === !entryDetails.hidden) return;
   entryDetails.hidden = !open;
   settingsButton.setAttribute("aria-expanded", String(open));
-  if (open) entryDetails.focus();
+  if (open) entryDetails.focus({ preventScroll: true });
 }
 function editHeading(editing) {
   titleInput.hidden = !editing;
@@ -98,6 +111,10 @@ document.addEventListener("pointerdown", event => {
   if (!entryDetails.hidden && !entryDetails.contains(event.target) &&
       !settingsButton.contains(event.target) && !event.target.closest("dialog")) showSettings(false);
   if (!tags.hidden && !tags.contains(event.target) && !tagInput.contains(event.target)) closeTags();
+});
+document.addEventListener("focusin", event => {
+  if (!entryDetails.hidden && !entryDetails.contains(event.target) &&
+      !settingsButton.contains(event.target) && !event.target.closest("dialog")) showSettings(false);
 });
 function closeSettings() {
   showSettings(false);
@@ -300,7 +317,7 @@ function entryFields() {
   if (isNote) {
     fields.is_note = "true";
     fields.body = editorTools.noteBody();
-  }
+  } else delete fields.note_number;
   return fields;
 }
 const snapshot = () => {
@@ -317,8 +334,10 @@ const draftPath = id => "working_drafts?slot=eq." + id;
 const slugFromTitle = title => title.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "-").slice(0, 120).replace(/^-+|-+$/g, "");
 function noteTitle({ text, photos, carousels = [] }) {
-  return [...(text.trim().split(/\r?\n/, 1)[0] || (photos.length || carousels.length ? "Photo note" : "Untitled note"))].slice(0, 180).join("");
+  const first = plainNoteText(text.trim().split(/\r?\n/, 1)[0]);
+  return [...(first || (photos.length || carousels.length ? "Photo note" : "Untitled note"))].slice(0, 180).join("");
 }
+const noteNumberLabel = number => "Note " + String(number).padStart(3, "0");
 
 function draftEntry(row) {
   const source = posts.find(post => post.id === (row.fields.source_post || row.slot));
@@ -326,10 +345,28 @@ function draftEntry(row) {
   const title = is_note ? noteTitle(readNote(row.fields.body)) : row.fields.title?.trim() || "Untitled";
   const slug = source?.slug || slugFromTitle(row.fields.slug || title) || "untitled";
   return { ...row, id: (row.local ? "local:" : "draft:") + row.slot, source, title, slug, is_note, tag: row.fields.tag || "",
+    note_number: row.fields.note_number || source?.note_number,
     published: false, published_on: row.saved_at.slice(0, 10) };
 }
 
-function showDraftStatus(message) {
+const draftIcons = {
+  device: "M4 4h16v12H4zM2 20h20M9 10l2 2 4-4",
+  cloud: "M7 17a4 4 0 1 1 .3-8A5 5 0 0 1 17 8a4.5 4.5 0 0 1 1 9ZM9 13l2 2 4-4",
+  published: "M21 11.5a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 11.5l3 3 5-6",
+  unsaved: "M12 8v5m0 3h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
+};
+
+function showDraftStatus(state, message) {
+  if (!state) {
+    if (activePost?.published) [state, message] = ["published", "Published."];
+    else if (activeDraft?.local) [state, message] = ["device", "Draft backed up on this device only."];
+    else if (activeDraft || activePost) [state, message] = ["cloud", "Draft saved to the cloud."];
+    else [state, message] = ["unsaved", "Draft has not been saved yet."];
+  }
+  if (draftIndicator.dataset.state !== state) {
+    draftIndicator.dataset.state = state;
+    draftIcon.setAttribute("d", draftIcons[state]);
+  }
   if (draftStatus.textContent !== message) draftStatus.textContent = message;
 }
 
@@ -377,7 +414,7 @@ function saveBackup() {
   if (!dirty()) {
     removeBackup();
     backupStored = false;
-    showDraftStatus("");
+    showDraftStatus();
   } else {
     try {
       localStorage.setItem(backupKey(), JSON.stringify({
@@ -385,7 +422,8 @@ function saveBackup() {
       }));
       backupStored = true;
     } catch { backupStored = false; }
-    showDraftStatus(backupStored ? "Draft backed up on this device." : "Unsaved changes. Use Save draft.");
+    if (backupStored) showDraftStatus("device", "Draft backed up on this device only.");
+    else showDraftStatus("unsaved", "Unsaved changes. Use Save draft.");
   }
   updatePublishActions();
   updateExitWarning();
@@ -415,7 +453,7 @@ function recoverDraft() {
   editorTools.refresh();
   updateEditorTitle();
   saveBackup();
-  showDraftStatus("Changes recovered from this device.");
+  if (backupStored) showDraftStatus("device", "Changes recovered from this device.");
 }
 
 async function storeDraft(fields, source, id = source?.id || crypto.randomUUID()) {
@@ -491,7 +529,7 @@ function renderPostList() {
     const li = document.createElement("li");
     const number = document.createElement("span");
     number.className = "entry-number";
-    number.textContent = index + 1 + ".";
+    number.textContent = post.is_note ? (post.note_number ? String(post.note_number).padStart(3, "0") : "—") : index + 1 + ".";
     const button = document.createElement("button");
     button.type = "button";
     button.className = "entry-open";
@@ -838,11 +876,13 @@ function updateEditorTitle() {
     titleInput.style.height = "auto";
     titleInput.style.height = titleInput.scrollHeight + "px";
   }
-  const title = isNote ? "Note" : titleInput.value.trim() || "Untitled";
+  const noteNumber = Number(editor.elements.namedItem("note_number").value.trim() || activePost?.note_number || activeDraft?.source?.note_number);
+  const title = isNote ? (Number.isSafeInteger(noteNumber) && noteNumber > 0 ? noteNumberLabel(noteNumber) : "New note") : titleInput.value.trim() || "Untitled";
   titleHeading.textContent = title;
-  document.querySelector("#editor-breadcrumb").textContent = title;
   const date = editor.elements.namedItem("published_on").value;
-  document.querySelector("#editor-date").textContent = date ? " · " + new Date(date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+  const editorDate = document.querySelector("#editor-date");
+  editorDate.dateTime = date;
+  editorDate.textContent = date ? new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
 }
 new ResizeObserver(updateEditorTitle).observe(editorTitle.parentElement);
 
@@ -864,6 +904,7 @@ function openEditor(post, draft, note = false, localSlot = note ? "new-note" : "
   for (const key of ["title", "slug", "tag", "excerpt", "published_on", "reader_prompt"]) {
     editor.elements.namedItem(key).value = record?.[key] ?? "";
   }
+  editor.elements.namedItem("note_number").value = record?.note_number ?? draft?.source?.note_number ?? "";
   pollQuestion.value = record?.poll_question ?? record?.poll?.question ?? "";
   pollOptionsField.value = record?.poll_options ?? record?.poll?.options?.join("\n") ?? "";
   renderPollChoices();
@@ -877,14 +918,12 @@ function openEditor(post, draft, note = false, localSlot = note ? "new-note" : "
   if (!editor.elements.namedItem("published_on").value) editor.elements.namedItem("published_on").value = journalToday();
   updateEditorTitle();
   document.querySelector("#editor-state").textContent = post?.published ? "Published" : "Draft";
-  document.querySelector("#editor-state").dataset.published = String(Boolean(post?.published));
-  document.querySelector("#draft-address").textContent = draft && !isNote ? " · " + draft.slug + "/draft" : "";
   editorTools.refresh(!post || originalBody.startsWith(markdownMarker));
   editorTools.setNote(isNote, originalBody);
   baseline = snapshot();
   backupStored = false;
   updatePublishActions();
-  showDraftStatus("");
+  showDraftStatus();
   if (!document.querySelector("#compose-panel").hidden) updateDeskAddress("compose");
   updateExitWarning();
   renderPostList();
@@ -896,7 +935,7 @@ async function loadPosts() {
   let loaded;
   let supportsEditorial = true;
   const order = "&order=published_on.desc,id.desc";
-  for (const extra of [",series,series_order,start_here,is_note", ",series,series_order,start_here", ",is_note", ""]) {
+  for (const extra of [",series,series_order,start_here,is_note,note_number", ",series,series_order,start_here,is_note", ",series,series_order,start_here", ",is_note", ""]) {
     try {
       loaded = await allRows(api, "posts?select=" + fields + extra + order);
       supportsEditorial = extra.includes(",series");
@@ -1298,7 +1337,10 @@ function validateEntry(record, hasPoll = false) {
   if (record.is_note) {
     const { text, photos, carousels } = readNote(record.body);
     if (!text.trim() && !photos.length && !carousels.length && !hasPoll) errors.set("body", "Write a note, add a photo, or add a poll before publishing.");
-    else if ([...text.trim()].length > 500) errors.set("body", "Use 500 characters or fewer for the note.");
+    else if ([...record.body].length > 100000) errors.set("body", "This note and its attachments exceed the journal’s storage limit.");
+    if (record.note_number && (!/^\d+$/.test(record.note_number) || !Number.isSafeInteger(Number(record.note_number)) || Number(record.note_number) < 1)) {
+      errors.set("note_number", "Enter a positive whole number.");
+    }
   } else if (!record.body) errors.set("body", "Write something in the entry body.");
   if (!record.tag) errors.set("tag", "Add at least one tag.");
   else if ([...record.tag].length > 400 || entryTags(record.tag).some(tag => [...tag].length > 40)) {
@@ -1321,7 +1363,8 @@ editor.addEventListener("submit", event => {
   if (note) {
     fields.title = note.text.trim() || !fields.poll_question.trim() ? noteTitle(note) : fields.poll_question.trim();
     fields.tag ||= "Notes";
-    fields.excerpt = note.text.trim() || (note.photos.length || note.carousels.length || fields.poll_question.trim() ? fields.title : "");
+    fields.excerpt = [...plainNoteText(note.text)].slice(0, 240).join("").trim() ||
+      (note.text.trim() || note.photos.length || note.carousels.length || fields.poll_question.trim() ? fields.title : "");
   }
   if (event.submitter.value === "draft") {
     const source = activeDraft?.source || activePost;
@@ -1341,6 +1384,7 @@ editor.addEventListener("submit", event => {
   delete record.poll_question;
   delete record.poll_options;
   if (note) record.body = writeNote(note.text.trim(), note);
+  if (!record.note_number) delete record.note_number;
   const knownTags = new Map(entryTags(posts.map(post => post.tag).join(",")).map(tag => [tag.toLowerCase(), tag]));
   record.tag = entryTags(record.tag).map(tag => knownTags.get(tag.toLowerCase()) || tag).join(", ");
   record.slug ||= activeDraft?.source?.slug || slugFromTitle(record.title);
@@ -1400,6 +1444,10 @@ editor.addEventListener("submit", event => {
         }
       }
     } catch (error) {
+      if (error.code === "QN001") {
+        fieldError = ["note_number", "That note number is already in use. Choose a vacant number."];
+        return;
+      }
       if (error.code !== "23505") throw error;
       fieldError = ["slug", "That URL slug is already in use. Enter a different one."];
       return;
@@ -1415,8 +1463,8 @@ editor.addEventListener("submit", event => {
         drafts = drafts.filter(draft => draft.slot !== activeDraft.slot);
       } catch { cleared = false; }
     }
-    const { id, slug, title, tag, published, published_on, series, series_order, is_note } = saved;
-    const summary = { id, slug, title, tag, published, published_on, series, series_order, is_note };
+    const { id, slug, title, tag, published, published_on, series, series_order, is_note, note_number } = saved;
+    const summary = { id, slug, title, tag, published, published_on, series, series_order, is_note, note_number };
     posts = [summary, ...posts.filter(post => post.id !== id)].sort((a, b) =>
       b.published_on.localeCompare(a.published_on) || b.id.localeCompare(a.id));
     openEditor(saved);
@@ -1546,6 +1594,7 @@ entryFilter.addEventListener("change", renderPostList);
 entryType.addEventListener("change", renderPostList);
 titleInput.addEventListener("input", updateEditorTitle);
 editor.elements.namedItem("published_on").addEventListener("input", updateEditorTitle);
+editor.elements.namedItem("note_number").addEventListener("input", updateEditorTitle);
 editor.addEventListener("input", event => {
   clearPublishError(event.target);
   if (event.target === editor.elements.namedItem("body")) clearPublishError(editorTools.bodyControl());

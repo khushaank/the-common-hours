@@ -22,6 +22,7 @@ test("one carousel can hold many photos and serve both Notes and articles", asyn
       create table public.qmargin_b74_media (id uuid primary key, alt text, width int, height int, encoded text);
       create table public.qmargin_b74_posts (
         id uuid primary key, title text, published_on date, published boolean, is_note boolean, body text,
+        check (char_length(btrim(body)) between 1 and 100000),
         constraint qmargin_b74_note_text_and_media check (true)
       );
       alter table public.qmargin_b74_posts enable row level security;
@@ -55,6 +56,7 @@ test("one carousel can hold many photos and serve both Notes and articles", asyn
     const { rows: [published] } = await db.query(
       "insert into public.qmargin_b74_posts values ($1,'The road','2026-11-25',true,true,$2) returning body,note_number", [note, body]);
     assert.equal(published.note_number, 1);
+    await db.exec(await readFile(new URL("./expand-note-editor.sql", import.meta.url), "utf8"));
     const [carousel] = readNote(published.body).carousels;
     assert.ok(carousel);
     const members = async () => (await db.query(
@@ -82,6 +84,23 @@ test("one carousel can hold many photos and serve both Notes and articles", asyn
     await db.exec("reset role");
     const { rows: [republished] } = await db.query("update public.qmargin_b74_posts set published=true where id=$1 returning note_number", [note]);
     assert.equal(republished.note_number, 1);
+    const addNote = async (suffix, number, body = "Text") => (await db.query(
+      "insert into public.qmargin_b74_posts values ($1,'A note','2026-11-13',true,true,$2,$3) returning note_number",
+      ["40000000-0000-0000-0000-" + String(suffix).padStart(12, "0"), body, number])).rows[0].note_number;
+    assert.equal(await addNote(2, 2, "Long note. ".repeat(800)), 2);
+    assert.equal(await addNote(3, null), 3);
+    await assert.rejects(addNote(4, 2), { code: "QN001" });
+    await assert.rejects(addNote(5, 0), { code: "22023" });
+    await db.exec("delete from public.qmargin_b74_posts where note_number=2");
+    assert.equal(await addNote(4, 2), 2);
+    const { rows: [renumbered] } = await db.query("update public.qmargin_b74_posts set note_number=4 where note_number=3 returning note_number");
+    assert.equal(renumbered.note_number, 4);
+    assert.equal(await addNote(6, null), 5);
+    const { rows: [permissions] } = await db.query(`
+      select has_column_privilege('anon', 'public.qmargin_b74_posts', 'note_number', 'insert') as anon,
+             has_column_privilege('authenticated', 'public.qmargin_b74_posts', 'note_number', 'update') as authenticated
+    `);
+    assert.deepEqual(permissions, { anon: false, authenticated: true });
     await db.exec(`set role authenticated; set request.uid = '${editor}'; set request.jwt = '{"aal":"aal2"}';`);
     const move = async (photo, direction) => (await db.query(
       "select public.qmargin_b74_move_carousel_photo($1,$2,$3) as moved", [carousel, photo, direction])).rows[0].moved;

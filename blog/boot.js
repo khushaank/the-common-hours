@@ -6,7 +6,10 @@
   function javascriptFailed() {
     if (shown) return;
     shown = true;
-    text.textContent = "The journal’s JavaScript could not load. You can still read and browse.";
+    const waiting = navigator.onLine && !document.documentElement.hasAttribute("data-offline-copy") &&
+      document.querySelector("#content[data-check-publication]");
+    text.textContent = waiting ? "The journal’s JavaScript could not load. Reload to see the latest entries." :
+      "The journal’s JavaScript could not load. You can still read and browse.";
     notice.hidden = false;
   }
 

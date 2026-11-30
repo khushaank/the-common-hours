@@ -1,6 +1,15 @@
 body { -webkit-user-select: none; user-select: none; }
 :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
 .service-link-icon { display: inline-block; width: 1em; height: 1em; margin-inline-end: .3em; vertical-align: -.13em; }
+[data-ink="red"] { color: #a42436; }
+[data-ink="blue"] { color: #1e5194; }
+[data-ink="green"] { color: #32613b; }
+[data-ink="purple"] { color: #684292; }
+mark[data-mark] { color: inherit; }
+[data-mark="yellow"] { background-color: #fae69b; }
+[data-mark="mint"] { background-color: #ccebd7; }
+[data-mark="rose"] { background-color: #f9d9df; }
+[data-mark="blue"] { background-color: #d3e6fc; }
 
 .shortcut-dialog, .unexpected-error, .site-notice {
   border: 1px solid var(--line);

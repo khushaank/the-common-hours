@@ -103,6 +103,11 @@ html[data-journal-page] #content[data-refresh-pending] > .published-copy { displ
 #content[aria-busy="false"] > .loading,
 #content:not([data-refresh-pending]):has(> .published-copy) > .loading { display: none; }
 html[data-journal-page] .layout:has(#content[data-refresh-pending]) > #sidebar { visibility: hidden; }
+@media (scripting: enabled) {
+  html:not([data-offline-copy]) #content[data-check-publication] > .published-copy { display: none; }
+  html:not([data-offline-copy]) #content[data-check-publication] > .loading { display: block; }
+  html:not([data-offline-copy]) .layout:has(#content[data-check-publication]) > #sidebar { visibility: hidden; }
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes skeleton-pulse { to { opacity: .54; } }
 .slide { touch-action: pan-y pinch-zoom; position: relative; background: var(--soft); border-radius: 5px; }

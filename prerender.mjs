@@ -187,9 +187,10 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
       .replace("</head>", () => `<link rel="canonical" href="${escape(canonical)}"><meta property="og:title" content="${escape(fullTitle)}"><meta property="og:description" content="${escape(description)}"><meta property="og:url" content="${escape(canonical)}"><meta property="og:type" content="${values.post ? "article" : "website"}">${image ? `<meta property="og:image" content="${escape(new URL(image, home).href)}">` : ""}</head>`)
       .replace(/<!-- public-content -->[\s\S]*?<!-- \/public-content -->/, () => '<div class="published-copy">' + content + '</div>' + loading)
       .replace("</body>", () => `<template id="public-pages" data-files="${escape([...publicFiles].join(" "))}" data-publication="${revision}"></template></body>`)
-      .replace('aria-label="Journal content" aria-busy="true"', 'aria-label="Journal content" aria-busy="false" data-prerendered="true"')
+      .replace('aria-label="Journal content" aria-busy="true"', 'aria-label="Journal content" aria-busy="false" data-prerendered="true"' +
+        (values.post || !values.view || ["notes", "archive", "topics", "series", "start"].includes(values.view) ? ' data-check-publication' : ""))
       .replace('<aside id="sidebar" aria-label="Journal index"></aside>', () =>
-        `<aside id="sidebar" aria-label="Journal index">${file === "index.html" ? renderRecentNotes(posts, date, thumbnail, id => coverPhoto(carousels.get(id), carouselCovers.get(id))) : ""}${renderSidebar(months, topicCounts, values.month, values.tag)}</aside>`)
+        `<aside id="sidebar" aria-label="Journal index">${file === "index.html" ? renderRecentNotes(posts, date, thumbnail, id => coverPhoto(carousels.get(id), carouselCovers.get(id))) : ""}${renderSidebar(months, file === "index.html" ? [] : topicCounts, values.month, values.tag)}</aside>`)
       .replace("<!-- featured-snapshot -->", file === "index.html" ? featured?.markup || "" : "");
     if (!["privacy", "terms"].includes(values.view)) {
       const active = classes.includes("note-page") || values.view === "notes" ? "notes" : ["archive", "series", "topics"].includes(values.view) ? "archive" : values.view === "start" ? "start" : "journal";

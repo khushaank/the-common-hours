@@ -1,8 +1,8 @@
 import { attachmentLimit, imageSource, missingFeature, readMediaImage, videoFrom } from "./common.js";
 import { noteReferenceLimit, readNote, writeNote } from "./note.js";
 import { carouselMarkup } from "./carousel.js";
-import { renderText } from "./rich.js";
-import { createVisualEditor, visualMarkdown } from "./visual-editor.js";
+import { highlightColors, inkColors, renderMarkup, renderNoteText, renderText } from "./rich.js";
+import { clipboardMarkdown, createVisualEditor, visualMarkdown } from "./visual-editor.js";
 
 
 const MAX_INPUT = 15 * 1024 * 1024;
@@ -42,8 +42,6 @@ export async function encodeImage(file) {
 const markdownLabel = text => text.replace(/[\\[\]*_`<>&]/g, "\\$&").replace(/[\r\n]+/g, " ");
 const imageTypes = [...allowedImages].join(",");
 const toolbarFormats = [
-  ["bold", "Bold", "**Bold text**"],
-  ["italic", "Italic", "*Italic text*"],
   ["list", "Bulleted list", "- List item"],
   ["numbered", "Numbered list", "1. List item"],
   ["quote", "Quote", "> Quote"],
@@ -52,6 +50,11 @@ const toolbarFormats = [
   ["link", "Link"],
   ["divider", "Divider", "---"],
 ];
+const inlineFormats = {
+  bold: ["**", "**", "Bold text"],
+  italic: ["*", "*", "Italic text"],
+  underline: ["[", "]{underline}", "Underlined text"],
+};
 const commands = [
   ["image", "Image"],
   ["carousel", "Photo carousel"],
@@ -144,7 +147,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }));
     return previewImages.get(id);
   };
-  const visual = createVisualEditor(previewBody, image);
+  const visual = createVisualEditor(previewBody, image, () => note);
   const bodyControl = () => previewPanel.hidden ? body : previewBody;
   const focus = () => bodyControl().focus();
 
@@ -232,10 +235,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
 
   function refresh() {
     closeMenu();
-    if (note) {
-      count.textContent = body.value.length + " / " + body.maxLength;
-      return;
-    }
     updateBlockFormat();
     const words = body.value.trim().split(/\s+/).filter(Boolean).length;
     count.textContent = words + (words === 1 ? " word" : " words");
@@ -270,7 +269,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
           assets.splice(assets.indexOf(asset), 1);
           renderNoteAssets();
           body.dispatchEvent(new Event("input", { bubbles: true }));
-          body.focus();
+          focus();
         });
         if (asset.id) {
           const thumbnail = document.createElement("img");
@@ -299,7 +298,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
         noteAssets.carousels = noteAssets.carousels.filter(item => item !== id);
         renderNoteAssets();
         body.dispatchEvent(new Event("input", { bubbles: true }));
-        body.focus();
+        focus();
       });
       item.append(label, remove);
       items.push(item);
@@ -316,6 +315,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       noteAssets.photos.push({ id, alt: String(alt || "").slice(0, 200) });
       renderNoteAssets();
       replace("", start, end);
+      if (typeof start !== "number") body.dispatchEvent(new Event("input", { bubbles: true }));
     }, focus, message => { status.textContent = message; });
   }
 
@@ -330,6 +330,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
         carouselTitles.set(asset.id, asset.title);
         renderNoteAssets();
         replace("", start, end);
+        if (typeof start !== "number") body.dispatchEvent(new Event("input", { bubbles: true }));
       },
       onClose: focus,
     }).catch(error => { status.textContent = error.message; });
@@ -408,12 +409,12 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     if (template) {
       try {
         if (selected && type !== "divider") {
-          const formatted = type === "bold" ? "**" + selected + "**" : type === "italic" ? "*" + selected + "*" :
-            selected.split("\n").map((line, index) => (type === "numbered" ? (index + 1) + ". " : template.slice(0, template.indexOf(" ") + 1)) + line).join("\n");
-          replace(["bold", "italic"].includes(type) ? formatted : "\n\n" + formatted + "\n\n", start, end);
+          const formatted = selected.split("\n").map((line, index) =>
+            (type === "numbered" ? (index + 1) + ". " : template.slice(0, template.indexOf(" ") + 1)) + line).join("\n");
+          replace("\n\n" + formatted + "\n\n", start, end);
           return;
         }
-        const line = ["bold", "italic", "footnote"].includes(type) ? template : "\n\n" + template + "\n\n";
+        const line = type === "footnote" ? template : "\n\n" + template + "\n\n";
         const text = /[A-Za-z].*/.exec(template)?.[0].replace(/[*\]]+$/, "");
         const at = text ? line.indexOf(text) : -1;
         replace(line, start, end, at >= 0 ? [at, at + text.length] : undefined);
@@ -511,10 +512,40 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       choose(matches[active]);
     }
   }
-  previewBody.addEventListener("keydown", commandKey);
+  function formatInline(type) {
+    if (!previewPanel.hidden) { visual.format(type); return; }
+    const [prefix, suffix, sample] = inlineFormats[type];
+    formatSource(prefix, suffix, sample);
+  }
+
+  function formatSource(prefix, suffix, sample) {
+    const { selectionStart: start, selectionEnd: end, value } = body;
+    const selected = value.slice(start, end);
+    const surrounded = value.slice(Math.max(0, start - prefix.length), start) === prefix &&
+      value.slice(end, end + suffix.length) === suffix &&
+      (prefix !== "*" || value[start - 2] !== "*" && value[end + 1] !== "*");
+    try {
+      if (surrounded && selected) replace(selected, start - prefix.length, end + suffix.length, [0, selected.length]);
+      else {
+        const text = selected || sample;
+        replace(prefix + text + suffix, start, end, [prefix.length, prefix.length + text.length]);
+      }
+    } catch (error) { status.textContent = error.message; }
+  }
+
+  function formatShortcut(event) {
+    if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
+    const type = { b: "bold", i: "italic", u: "underline" }[event.key.toLowerCase()];
+    if (!type) return false;
+    event.preventDefault();
+    formatInline(type);
+    return true;
+  }
+
+  previewBody.addEventListener("keydown", event => { if (!formatShortcut(event)) commandKey(event); });
   menu.addEventListener("keydown", commandKey);
   body.addEventListener("keydown", event => {
-    if (event.isComposing) return;
+    if (event.isComposing || formatShortcut(event)) return;
     if (menu.hidden) {
       if (note) return;
       if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -547,12 +578,27 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     if (button && command) choose(matches[Number(button.dataset.index)]);
   });
   const formatTools = document.querySelector(".format-tools");
+  function closeFormats() {
+    if (formatTools.matches?.(":popover-open")) formatTools.hidePopover();
+  }
+  for (const [id, kind, palette, command] of [["ink-color", "ink", inkColors, "foreColor"], ["highlight-color", "mark", highlightColors, "hiliteColor"]]) {
+    const select = document.querySelector("#" + id);
+    select.addEventListener("change", () => {
+      const color = select.value;
+      select.value = "";
+      closeFormats();
+      if (previewPanel.hidden) formatSource("[", "]{" + kind + "-" + color + "}", "Text");
+      else visual.format(command, palette[color]);
+    });
+  }
   formatTools.addEventListener("mousedown", event => { if (!event.target.closest("select")) event.preventDefault(); });
   formatTools.addEventListener("click", event => {
     const button = event.target.closest("[data-format], #more-formats");
     if (!button) return;
     const type = button.dataset?.format;
-    const visualCommands = { bold: "bold", italic: "italic", quote: "formatBlock", list: "insertUnorderedList",
+    closeFormats();
+    if (Object.hasOwn(inlineFormats, type)) { formatInline(type); return; }
+    const visualCommands = { quote: "formatBlock", list: "insertUnorderedList",
       numbered: "insertOrderedList", divider: "insertHorizontalRule" };
     if (!previewPanel.hidden && visualCommands[type]) {
       visual.format(visualCommands[type], type === "quote" ? "blockquote" : undefined);
@@ -563,7 +609,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       uploadRange = { ...command, revision: editorRevision, value: body.value };
       closeMenu();
       entryFile.click();
-    } else choose(toolbarFormats.find(([key]) => key === type),
+    } else choose(note ? [type, button.getAttribute("aria-label")] : toolbarFormats.find(([key]) => key === type),
       previewPanel.hidden ? body.value.slice(command.start, command.end) : command.start.toString());
   });
   entryFile.addEventListener("change", async () => {
@@ -591,16 +637,29 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     finally { uploadButton.disabled = false; }
   });
   body.addEventListener("paste", event => {
-    if (note) return;
-    const raw = event.clipboardData?.getData("text/plain").trim();
-    if (!raw || !videoFrom(raw)) return;
+    const text = event.clipboardData?.getData("text/plain") || "";
+    const markdown = clipboardMarkdown(event.clipboardData, text);
+    if (!markdown) return;
     const { selectionStart: start, selectionEnd: end, value } = body;
+    const video = !note && videoFrom(text.trim());
     const before = value.slice(value.lastIndexOf("\n", start - 1) + 1, start);
     const after = value.slice(end).split("\n", 1)[0];
-    if (before.trim() || after.trim()) return;
+    if (video && (before.trim() || after.trim())) return;
     event.preventDefault();
-    try { replace("\n\n::video " + raw + "\n\n", start, end); }
+    try {
+      replace(video ? "\n\n::video " + text.trim() + "\n\n" : markdown, start, end);
+      setPreview(true);
+      focus();
+    }
     catch (error) { status.textContent = error.message; }
+  });
+  body.addEventListener("copy", event => {
+    if (!event.clipboardData || body.selectionStart === body.selectionEnd) return;
+    const text = body.value.slice(body.selectionStart, body.selectionEnd);
+    event.clipboardData.setData("text/plain", text);
+    event.clipboardData.setData("text/markdown", text);
+    event.clipboardData.setData("text/html", note ? renderNoteText(text) : renderMarkup(text));
+    event.preventDefault();
   });
 
   cancel.addEventListener("click", () => dialog.close());
@@ -659,19 +718,15 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
   });
   function renderPreview() {
-    const fields = editor.elements;
-    const published = fields.namedItem("published_on").value;
-    const date = published ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
-      .format(new Date(published + "T00:00:00Z")) : "";
-    document.querySelector("#preview-meta").textContent = [date, fields.namedItem("tag").value].filter(Boolean).join(" · ");
     const prompt = document.querySelector("#preview-prompt");
-    prompt.textContent = fields.namedItem("reader_prompt").value.trim();
+    prompt.textContent = editor.elements.namedItem("reader_prompt").value.trim();
     prompt.hidden = !prompt.textContent;
     const value = body.value;
     try {
       if (value !== previousBody) {
         previousBody = value;
-        renderText(previewBody, value, image, { markdown: displayMarkdown, editable: true });
+        if (note) previewBody.innerHTML = renderNoteText(value);
+        else renderText(previewBody, value, image, { markdown: displayMarkdown, editable: true });
       }
     } catch {
       status.textContent = "Preview could not load. Open Markdown to continue.";
@@ -680,6 +735,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
 
   function setPreview(show) {
     closeMenu();
+    if (show && previewPanel.hidden) previousBody = undefined;
     writePanel.hidden = show;
     previewPanel.hidden = !show;
     writeMode.setAttribute("aria-pressed", String(!show));
@@ -722,13 +778,15 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
         body.value = noteAssets.text;
         renderNoteAssets();
       }
-      body.maxLength = note ? 500 : 99960;
       body.required = !note;
       body.placeholder = note ? "Write a note…" : "Start writing…";
-      body.setAttribute("aria-label", note ? "Note body" : "Entry body in Markdown");
+      body.setAttribute("aria-label", note ? "Note text in Markdown" : "Entry body in Markdown");
+      previewBody.setAttribute("aria-label", note ? "Note text" : "Entry body");
+      previewBody.dataset.placeholder = body.placeholder;
       if (note) body.setAttribute("aria-description", "Type @ for photos and carousels, or / for reader polls and article links.");
       else body.removeAttribute("aria-description");
-      setPreview(!note);
+      previousBody = undefined;
+      setPreview(true);
       refresh();
     },
     noteBody: () => writeNote(body.value, noteAssets),

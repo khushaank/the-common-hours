@@ -31,11 +31,16 @@ import("./journal.js").catch(() => {
   delete content.dataset.refreshPending;
   content.setAttribute("aria-busy", "false");
   const status = document.createElement("div");
-  if (content.dataset.prerendered) {
+  if (content.dataset.prerendered && (!content.hasAttribute("data-check-publication") ||
+      !navigator.onLine || document.documentElement.hasAttribute("data-offline-copy"))) {
+    content.removeAttribute("data-check-publication");
     status.className = "unexpected-error";
     content.after(status);
+  } else {
+    if (content.hasAttribute("data-check-publication")) document.querySelector("#sidebar").replaceChildren();
+    content.replaceChildren(status);
+    content.removeAttribute("data-check-publication");
   }
-  else content.replaceChildren(status);
   showFailure(status, "The journal’s JavaScript could not load. Reload to try again.", () => location.reload(), "Reload", () => status.remove());
 });
 

@@ -67,8 +67,7 @@ const publicCarouselCover = id => publicData("carousel-cover:" + id, async () =>
 
 async function loadPublicPosts() {
   if (demo) return [];
-  const hasPublishedCopy = content.dataset.prerendered && content.dataset.refreshPending === undefined;
-  return publicData("posts", fetchPublicPosts, 0, { fallback: !hasPublishedCopy });
+  return publicData("posts", fetchPublicPosts, 0, { fallback: !navigator.onLine });
 }
 
 async function fetchPublicPosts() {
@@ -99,7 +98,7 @@ function loadBody(currentSlug, maxAge) {
       try { return (await read(select))[0] || null; }
       catch (error) { if (select === "body" || !missingColumn(error)) throw error; }
     }
-  }, maxAge, { fallback: maxAge !== 0 || !content.dataset.prerendered || content.dataset.refreshPending !== undefined });
+  }, maxAge, { fallback: maxAge !== 0 || !navigator.onLine });
 }
 
 function saveLatestForOffline(posts) {
@@ -195,6 +194,7 @@ function renderList(posts) {
 async function renderPost(posts, index, firstBody) {
   const post = posts[index];
   if (!post) {
+    document.title = "Entry not found - The Common Hours";
     content.innerHTML = '<h1>Entry not found</h1><p><a class="back" href="./">← Return to the journal</a></p>';
     return;
   }
@@ -429,7 +429,7 @@ async function start() {
     } else renderList(posts);
     recordView("journal");
   }
-  if (!unchanged) sidebar.innerHTML = (isJournal ? renderRecentNotes(posts, dateLabel) : "") + renderSidebar(months, topics, month, tag);
+  if (!unchanged) sidebar.innerHTML = (isJournal ? renderRecentNotes(posts, dateLabel) : "") + renderSidebar(months, isJournal ? [] : topics, month, tag);
 }
 
 async function load() {
@@ -446,7 +446,12 @@ async function load() {
     if (view !== "review") void loadCarousels(content.parentElement, publicCarousel, publicImage, publicCarouselCover).catch(() => {});
     if (!content.querySelector(":scope > .published-copy")) delete content.dataset.prerendered;
   } catch {
-    if (content.dataset.prerendered && content.dataset.refreshPending === undefined) {
+    if (navigator.onLine && content.hasAttribute("data-check-publication") &&
+        !document.documentElement.hasAttribute("data-offline-copy")) {
+      sidebar.replaceChildren();
+      delete content.dataset.prerendered;
+      showFailure(content, "The latest entries could not load.", load, "Try again", true);
+    } else if (content.dataset.prerendered && content.dataset.refreshPending === undefined) {
       if (document.documentElement?.hasAttribute("data-offline-copy")) return;
       const status = document.createElement("div");
       status.id = "refresh-status";
@@ -455,6 +460,7 @@ async function load() {
       showFailure(status, "The latest updates could not load. You can still read this published copy.", load, "Try again", () => status.remove());
     } else showFailure(content, "The journal could not load. Try again.", load, "Try again", true);
   } finally {
+    content.removeAttribute("data-check-publication");
     delete content.dataset.refreshPending;
     content.setAttribute("aria-busy", "false");
   }
