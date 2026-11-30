@@ -96,6 +96,18 @@ test("one carousel can hold many photos and serve both Notes and articles", asyn
     const { rows: [renumbered] } = await db.query("update public.qmargin_b74_posts set note_number=4 where note_number=3 returning note_number");
     assert.equal(renumbered.note_number, 4);
     assert.equal(await addNote(6, null), 5);
+    const numberingUpgrade = await readFile(new URL("./choose-vacant-note-number.sql", import.meta.url), "utf8");
+    await db.exec(numberingUpgrade);
+    const numberList = async () => (await db.query("select note_number from public.qmargin_b74_posts where is_note order by note_number")).rows.map(row => row.note_number);
+    assert.deepEqual(await numberList(), [1, 2, 3, 4]);
+    await db.exec("delete from public.qmargin_b74_posts where note_number=2");
+    assert.equal(await addNote(7, 2), 2);
+    assert.equal(await addNote(8, null), 5);
+    await assert.rejects(db.exec("update public.qmargin_b74_posts set note_number=6 where note_number=5"), { code: "QN002" });
+    await assert.rejects(addNote(9, 7), { code: "22023" });
+    await db.exec("delete from public.qmargin_b74_posts where note_number=2");
+    await db.exec(numberingUpgrade);
+    assert.deepEqual(await numberList(), [1, 3, 4, 5]);
     const { rows: [permissions] } = await db.query(`
       select has_column_privilege('anon', 'public.qmargin_b74_posts', 'note_number', 'insert') as anon,
              has_column_privilege('authenticated', 'public.qmargin_b74_posts', 'note_number', 'update') as authenticated

@@ -364,7 +364,8 @@ test("layout keeps publishing settings opt-in and exposes one draft action", asy
   for (const id of ["write-mode", "preview-mode", "edit-entry-settings", "close-entry-settings", "new-note", "insert-dialog", "entry-link-dialog", "library-dialog", "media-dialog"]) {
     assert.ok(html.includes('id="' + id + '"'), id);
   }
-  assert.match(html, /<section[^>]+id="entry-details"[^>]+hidden>/);
+  assert.match(html, /<dialog[^>]+id="entry-details"[^>]+closedby="any">/);
+  assert.doesNotMatch(html, /<dialog[^>]+id="entry-details"[^>]+\bopen\b/);
   assert.match(html, /id="entry-type"[^>]*><option value="articles" selected>Articles/);
   assert.equal(html.match(/value="draft" formnovalidate/g).length, 1);
   assert.match(html, /class="editor-mode[^"]*"[^>]*>[\s\S]*?id="preview-mode" aria-pressed="true"/);
@@ -416,7 +417,7 @@ test("a published entry can be copied to a draft and a saved draft is private by
   const draftButton = element();
   const publishButton = element();
   const context = { activePost: { published: true }, activeDraft: undefined, dirty: () => false,
-    draftButton, publishButton, shareButton: element(), busy: false, isNote: false };
+    draftButton, publishButton, shareButton: element(), busy: false, isNote: false, compactEditor: { matches: false } };
   const update = runInNewContext(deskSource.slice(deskSource.indexOf("function updatePublishActions("), deskSource.indexOf("function readBackup(")) + "\nupdatePublishActions", context);
   update();
   assert.equal(publishButton.hidden, true);
@@ -436,6 +437,18 @@ test("a published entry can be copied to a draft and a saved draft is private by
   context.activeDraft = undefined;
   update();
   assert.equal(publishButton.textContent, "Publish");
+});
+
+test("the next note number stays available after selecting a lower vacancy", () => {
+  const options = runInNewContext(deskSource.slice(deskSource.indexOf("function noteNumberOptions("), deskSource.indexOf("function renderNoteNumbers(")) +
+    "\nnoteNumberOptions");
+  const posts = Array.from({ length: 10 }, (_, index) => ({ is_note: true, note_number: index + 1 })).filter(post => post.note_number !== 8);
+  const first = options(posts);
+  assert.equal(first.next, 11);
+  assert.deepEqual(Array.from(first.vacant), [8]);
+  const second = options([...posts, { is_note: true, note_number: 8 }]);
+  assert.equal(second.next, 11);
+  assert.equal(second.vacant.length, 0);
 });
 
 test("publish validation reports each invalid field and accepts a blank generated excerpt", () => {

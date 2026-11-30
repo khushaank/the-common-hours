@@ -188,6 +188,41 @@ export function createVisualEditor(target, loadImage, isNote) {
   return {
     range,
     insert,
+    pressed(command) {
+      const selected = selection();
+      return Boolean(selected?.rangeCount && target.contains(selected.getRangeAt(0).commonAncestorContainer) &&
+        document.queryCommandState(command));
+    },
+    decorate(kind, color) {
+      const palette = kind === "mark" ? highlightColors : inkColors;
+      const saved = range();
+      if (!Object.hasOwn(palette, color) || saved.collapsed || !saved.toString().trim()) return false;
+      const { startContainer, startOffset, endContainer, endOffset, commonAncestorContainer } = saved;
+      const walker = document.createTreeWalker(commonAncestorContainer, NodeFilter.SHOW_TEXT);
+      const parts = [];
+      for (let text = walker.currentNode; text; text = walker.nextNode()) {
+        if (text.nodeType !== Node.TEXT_NODE || !saved.intersectsNode(text) || text.parentElement?.closest('[contenteditable="false"]')) continue;
+        const start = text === startContainer ? startOffset : 0;
+        const end = text === endContainer ? endOffset : text.length;
+        if (end > start) parts.push({ text, start, end });
+      }
+      if (!parts.length) return false;
+      const decorated = parts.map(({ text, start, end }) => {
+        if (end < text.length) text.splitText(end);
+        const selected = start ? text.splitText(start) : text;
+        const wrapper = document.createElement(kind === "mark" ? "mark" : "span");
+        wrapper.setAttribute("data-" + kind, color);
+        selected.replaceWith(wrapper);
+        wrapper.append(selected);
+        return selected;
+      });
+      const updated = document.createRange();
+      updated.setStart(decorated[0], 0);
+      updated.setEnd(decorated.at(-1), decorated.at(-1).length);
+      restore(updated);
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    },
     format(command, value) {
       restore(range());
       document.execCommand(command, false, value);

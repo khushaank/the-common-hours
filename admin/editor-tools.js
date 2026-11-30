@@ -1,7 +1,7 @@
 import { attachmentLimit, imageSource, missingFeature, readMediaImage, videoFrom } from "./common.js";
 import { noteReferenceLimit, readNote, writeNote } from "./note.js";
 import { carouselMarkup } from "./carousel.js";
-import { highlightColors, inkColors, renderMarkup, renderNoteText, renderText } from "./rich.js";
+import { renderMarkup, renderNoteText, renderText } from "./rich.js";
 import { clipboardMarkdown, createVisualEditor, visualMarkdown } from "./visual-editor.js";
 
 
@@ -513,10 +513,31 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
   }
   function formatInline(type) {
-    if (!previewPanel.hidden) { visual.format(type); return; }
+    if (!previewPanel.hidden) { visual.format(type); updateFormatState(); return; }
     const [prefix, suffix, sample] = inlineFormats[type];
     formatSource(prefix, suffix, sample);
   }
+
+  function sourceHasFormat(prefix, suffix) {
+    const { value, selectionStart: start, selectionEnd: end } = body;
+    return (value.slice(Math.max(0, start - prefix.length), start) === prefix &&
+      value.slice(end, end + suffix.length) === suffix &&
+      (prefix !== "*" || value[start - 2] !== "*" && value[end + 1] !== "*")) ||
+      (end - start > prefix.length + suffix.length && value.slice(start, start + prefix.length) === prefix &&
+       value.slice(end - suffix.length, end) === suffix &&
+       (prefix !== "*" || value[start + 1] !== "*" && value[end - 2] !== "*"));
+  }
+
+  function updateFormatState() {
+    for (const [type, [prefix, suffix]] of Object.entries(inlineFormats)) {
+      document.querySelector('[data-format="' + type + '"]').setAttribute("aria-pressed", String(
+        previewPanel.hidden ? sourceHasFormat(prefix, suffix) : Boolean(visual.pressed?.(type))));
+    }
+  }
+
+  document.addEventListener("selectionchange", updateFormatState);
+  body.addEventListener("select", updateFormatState);
+  body.addEventListener("input", updateFormatState);
 
   function formatSource(prefix, suffix, sample) {
     const { selectionStart: start, selectionEnd: end, value } = body;
@@ -530,6 +551,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
         const text = selected || sample;
         replace(prefix + text + suffix, start, end, [prefix.length, prefix.length + text.length]);
       }
+      updateFormatState();
     } catch (error) { status.textContent = error.message; }
   }
 
@@ -581,14 +603,14 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   function closeFormats() {
     if (formatTools.matches?.(":popover-open")) formatTools.hidePopover();
   }
-  for (const [id, kind, palette, command] of [["ink-color", "ink", inkColors, "foreColor"], ["highlight-color", "mark", highlightColors, "hiliteColor"]]) {
+  for (const [id, kind] of [["ink-color", "ink"], ["highlight-color", "mark"]]) {
     const select = document.querySelector("#" + id);
     select.addEventListener("change", () => {
       const color = select.value;
       select.value = "";
       closeFormats();
       if (previewPanel.hidden) formatSource("[", "]{" + kind + "-" + color + "}", "Text");
-      else visual.format(command, palette[color]);
+      else if (!visual.decorate(kind, color)) status.textContent = "Select text to format.";
     });
   }
   formatTools.addEventListener("mousedown", event => { if (!event.target.closest("select")) event.preventDefault(); });
@@ -742,6 +764,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     previewMode.setAttribute("aria-pressed", String(show));
     if (!show) displayMarkdown = true;
     if (show) void renderPreview();
+    updateFormatState();
   }
 
   for (const button of [writeMode, previewMode]) {

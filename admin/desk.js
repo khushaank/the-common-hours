@@ -87,11 +87,15 @@ const pollQuestion = editor.elements.namedItem("poll_question");
 const pollOptionsField = editor.elements.namedItem("poll_options");
 const pollChoices = document.querySelector("#poll-choices");
 const addPollOption = document.querySelector("#poll-add-option");
+const vacantNoteNumber = editor.elements.namedItem("note_number");
+const assignedNoteNumber = document.querySelector("#assigned-note-number");
+const vacantNoteLabel = document.querySelector("#vacant-note-label");
+const noteNumberHelp = document.querySelector("#note-number-help");
 function showSettings(open) {
-  if (open === !entryDetails.hidden) return;
-  entryDetails.hidden = !open;
+  if (open === entryDetails.open) return;
+  if (open) entryDetails.showModal();
+  else entryDetails.close();
   settingsButton.setAttribute("aria-expanded", String(open));
-  if (open) entryDetails.focus({ preventScroll: true });
 }
 function editHeading(editing) {
   titleInput.hidden = !editing;
@@ -106,16 +110,11 @@ titleInput.addEventListener("keydown", event => {
   editHeading(false);
   editTitle.focus();
 });
-settingsButton.addEventListener("click", () => showSettings(entryDetails.hidden));
+settingsButton.addEventListener("click", () => showSettings(true));
 document.addEventListener("pointerdown", event => {
-  if (!entryDetails.hidden && !entryDetails.contains(event.target) &&
-      !settingsButton.contains(event.target) && !event.target.closest("dialog")) showSettings(false);
   if (!tags.hidden && !tags.contains(event.target) && !tagInput.contains(event.target)) closeTags();
 });
-document.addEventListener("focusin", event => {
-  if (!entryDetails.hidden && !entryDetails.contains(event.target) &&
-      !settingsButton.contains(event.target) && !event.target.closest("dialog")) showSettings(false);
-});
+entryDetails.addEventListener("close", () => settingsButton.setAttribute("aria-expanded", "false"));
 function closeSettings() {
   showSettings(false);
   settingsButton.focus();
@@ -166,6 +165,7 @@ function appendPollChoice(value) {
   caption.textContent = "Option " + index;
   remove.setAttribute("aria-label", "Remove option " + index);
   const input = document.createElement("input");
+  input.id = "poll-choice-" + index;
   input.maxLength = 120;
   input.value = value;
   label.append(caption, input);
@@ -339,6 +339,32 @@ function noteTitle({ text, photos, carousels = [] }) {
 }
 const noteNumberLabel = number => "Note " + String(number).padStart(3, "0");
 
+function noteNumberOptions(posts) {
+  const used = [...new Set(posts.filter(post => post.is_note && post.note_number).map(post => Number(post.note_number)))].sort((a, b) => a - b);
+  const next = (used.at(-1) || 0) + 1;
+  const vacant = [];
+  let candidate = 1;
+  for (const occupied of used) {
+    while (candidate < occupied) vacant.push(candidate++);
+    candidate = occupied + 1;
+  }
+  return { next, vacant };
+}
+
+function renderNoteNumbers(choice = "") {
+  if (!isNote) return;
+  const fixed = activePost?.note_number || activeDraft?.source?.note_number;
+  const { next, vacant } = fixed ? { next: fixed, vacant: [] } : noteNumberOptions(posts);
+  assignedNoteNumber.value = noteNumberLabel(next);
+  vacantNoteNumber.replaceChildren(new Option("Use the assigned number", ""),
+    ...vacant.map(number => new Option(noteNumberLabel(number), String(number))));
+  if (vacant.includes(Number(choice))) vacantNoteNumber.value = String(Number(choice));
+  vacantNoteLabel.hidden = vacantNoteNumber.hidden = vacantNoteNumber.disabled = Boolean(fixed);
+  noteNumberHelp.textContent = fixed ? "This number is fixed after publication." :
+    vacant.length ? "Leave blank to use the assigned number. Vacant numbers are available below it." :
+      "The next available number is assigned when you publish.";
+}
+
 function draftEntry(row) {
   const source = posts.find(post => post.id === (row.fields.source_post || row.slot));
   const is_note = [true, "true"].includes(row.fields.is_note) || Boolean(source?.is_note);
@@ -375,8 +401,10 @@ function updatePublishActions() {
   const needsSave = changed || Boolean(activePost);
   draftButton.disabled = busy || !needsSave;
   draftButton.textContent = needsSave ? "Save draft" : activeDraft ? "Draft saved" : "No changes";
-  publishButton.textContent = activePost?.published || activeDraft?.source?.published
-    ? (isNote ? "Update published note" : "Update published entry") : "Publish";
+  const updating = activePost?.published || activeDraft?.source?.published;
+  const publishLabel = updating ? (isNote ? "Update published note" : "Update published entry") : "Publish";
+  publishButton.textContent = updating && compactEditor.matches ? "Update" : publishLabel;
+  publishButton.setAttribute("aria-label", publishLabel);
   publishButton.hidden = Boolean(activePost?.published) && !changed;
   shareButton.hidden = !activePost && !activeDraft;
   const label = activePost?.published ? (isNote ? "Share note" : "Share entry") : "Generate preview link";
@@ -436,7 +464,8 @@ function recoverDraft() {
   for (const [name, value] of Object.entries(chosen.fields || {})) {
     const field = editor.elements.namedItem(name);
     if (!field || name === "series_order" || typeof value !== "string") continue;
-    if (name === "series") setSeries(value);
+    if (name === "note_number") renderNoteNumbers(value);
+    else if (name === "series") setSeries(value);
     else if (field.type === "checkbox") field.checked = value === "true";
     else field.value = value;
   }
@@ -876,8 +905,8 @@ function updateEditorTitle() {
     titleInput.style.height = "auto";
     titleInput.style.height = titleInput.scrollHeight + "px";
   }
-  const noteNumber = Number(editor.elements.namedItem("note_number").value.trim() || activePost?.note_number || activeDraft?.source?.note_number);
-  const title = isNote ? (Number.isSafeInteger(noteNumber) && noteNumber > 0 ? noteNumberLabel(noteNumber) : "New note") : titleInput.value.trim() || "Untitled";
+  const title = isNote ? (vacantNoteNumber.value ? noteNumberLabel(vacantNoteNumber.value) : assignedNoteNumber.value) :
+    titleInput.value.trim() || "Untitled";
   titleHeading.textContent = title;
   const date = editor.elements.namedItem("published_on").value;
   const editorDate = document.querySelector("#editor-date");
@@ -904,7 +933,7 @@ function openEditor(post, draft, note = false, localSlot = note ? "new-note" : "
   for (const key of ["title", "slug", "tag", "excerpt", "published_on", "reader_prompt"]) {
     editor.elements.namedItem(key).value = record?.[key] ?? "";
   }
-  editor.elements.namedItem("note_number").value = record?.note_number ?? draft?.source?.note_number ?? "";
+  renderNoteNumbers(record?.note_number);
   pollQuestion.value = record?.poll_question ?? record?.poll?.question ?? "";
   pollOptionsField.value = record?.poll_options ?? record?.poll?.options?.join("\n") ?? "";
   renderPollChoices();
@@ -1325,7 +1354,7 @@ function showPublishErrors(errors) {
     else field.after(message);
     return field;
   });
-  if (fields.some(field => entryDetails.contains(field))) showSettings(true);
+  if (entryDetails.contains(fields[0])) showSettings(true);
   if (fields[0] === titleInput) editTitle.click();
   else fields[0].focus();
   fields[0].scrollIntoView({ block: "nearest" });
@@ -1445,6 +1474,10 @@ editor.addEventListener("submit", event => {
       }
     } catch (error) {
       if (error.code === "QN001") {
+        const choice = vacantNoteNumber.value;
+        await loadPosts();
+        renderNoteNumbers(choice);
+        updateEditorTitle();
         fieldError = ["note_number", "That note number is already in use. Choose a vacant number."];
         return;
       }
@@ -1594,7 +1627,8 @@ entryFilter.addEventListener("change", renderPostList);
 entryType.addEventListener("change", renderPostList);
 titleInput.addEventListener("input", updateEditorTitle);
 editor.elements.namedItem("published_on").addEventListener("input", updateEditorTitle);
-editor.elements.namedItem("note_number").addEventListener("input", updateEditorTitle);
+vacantNoteNumber.addEventListener("input", updateEditorTitle);
+compactEditor.addEventListener("change", updatePublishActions);
 editor.addEventListener("input", event => {
   clearPublishError(event.target);
   if (event.target === editor.elements.namedItem("body")) clearPublishError(editorTools.bodyControl());

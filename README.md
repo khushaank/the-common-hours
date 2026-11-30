@@ -121,10 +121,12 @@ Apply [the reusable carousels upgrade](supabase/reusable-carousels.sql) before
 deploying this version. It assigns existing public Notes a permanent number.
 Apply [the carousel order and cover upgrade](supabase/carousel-order-and-cover.sql)
 after that schema to enable those controls.
-Apply [the expanded Note editor upgrade](supabase/expand-note-editor.sql) before
-deploying the new editor. It removes the Notes-specific text cap and lets you
-reuse a vacant note number in **Publish settings**. Leaving the field blank
-keeps an existing number or assigns the next available sequence number.
+Apply [the expanded Note editor upgrade](supabase/expand-note-editor.sql) and
+[the vacant note numbers upgrade](supabase/choose-vacant-note-number.sql)
+before deploying the new editor. The second upgrade compacts existing numbers once.
+For a new note, **Publish settings** offers vacant numbers below the assigned
+number. Leave the selection blank to use the next number. A note's number is
+fixed after its first publication.
 After deploying the reader and Writing Desk, run [the existing photo
 grouping script](supabase/group-existing-note-photos.sql) and publish again.
 Article comments still use the existing moderation workflow.

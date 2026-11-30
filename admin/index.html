@@ -108,14 +108,20 @@
             </div>
           </div>
           <div class="editor-workspace">
-            <section class="entry-details" id="entry-details" aria-labelledby="publish-settings-title" tabindex="-1" hidden>
+            <dialog class="entry-details" id="entry-details" aria-labelledby="publish-settings-title" closedby="any">
               <div class="body-heading"><h2 id="publish-settings-title">Publish settings</h2><button type="button" class="icon-button" id="close-entry-settings" aria-label="Close publish settings" title="Close publish settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
               <div class="metadata">
               <div class="fields">
                 <div class="entry-only"><div class="help-row"><label for="entry-slug">URL slug</label><span class="field-help"><button type="button" aria-label="Help with the URL slug" aria-describedby="slug-help">i</button><span id="slug-help" role="tooltip">Leave this blank to generate a URL slug from the title.</span></span></div><input id="entry-slug" name="slug" maxlength="120" pattern="[a-z0-9]+(-[a-z0-9]+)*"></div>
                 <div class="tag-field"><div class="help-row"><label for="entry-tag">Tags</label><span class="field-help"><button type="button" aria-label="Help with tags" aria-describedby="tag-help">i</button><span id="tag-help" role="tooltip">Type a tag, then press Enter or add a comma.</span></span></div><div id="tag-chips" class="tag-chips"></div><input id="entry-tag" maxlength="400" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="tags" autocomplete="off"><input type="hidden" name="tag"><div id="tags" role="listbox" aria-label="Tag suggestions" hidden></div></div>
                 <label>Publication date<input name="published_on" type="date" required></label>
-                <label class="note-only">Note number<input name="note_number" type="text" inputmode="numeric" pattern="[0-9]+" maxlength="16" placeholder="Automatic" aria-describedby="note-number-help"><small id="note-number-help">Leave blank to assign the next number. You can reuse a number from a deleted note.</small></label>
+                <div class="tag-field note-only">
+                  <label for="assigned-note-number">Assigned note number</label>
+                  <output id="assigned-note-number"></output>
+                  <label id="vacant-note-label" for="vacant-note-number">Use a vacant number</label>
+                  <select id="vacant-note-number" name="note_number" aria-describedby="note-number-help"></select>
+                  <small id="note-number-help"></small>
+                </div>
               </div>
               <div class="entry-only"><div class="help-row"><label for="entry-excerpt">Excerpt</label><span class="field-help"><button type="button" aria-label="Help with the excerpt" aria-describedby="excerpt-help">i</button><span id="excerpt-help" role="tooltip">Leave this blank to generate an excerpt from the entry.</span></span></div><textarea id="entry-excerpt" name="excerpt" rows="2" maxlength="500"></textarea></div>
               <div class="fields entry-only">
@@ -136,7 +142,7 @@
                 <p class="muted">Add 2 to 6 options. Readers see the results after voting.</p>
               </details>
               </div>
-            </section>
+            </dialog>
               <div class="editor-toolbar">
                 <div class="editor-mode" role="group" aria-label="Editor view">
                   <button type="button" id="write-mode" aria-pressed="false" aria-controls="write-panel" aria-label="Markdown" title="Markdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/></svg></button>
@@ -147,9 +153,9 @@
                   <select id="block-format" class="heading-tool entry-only" aria-label="Text style">
                     <option value="">Paragraph</option><option value="1">Heading 1</option><option value="2">Heading 2</option><option value="3">Heading 3</option><option value="4">Heading 4</option><option value="5">Heading 5</option><option value="6">Heading 6</option>
                   </select>
-                  <button type="button" data-format="bold" aria-label="Bold" title="Bold"><b>B</b></button>
-                  <button type="button" data-format="italic" aria-label="Italic" title="Italic"><i>I</i></button>
-                  <button type="button" data-format="underline" aria-label="Underline" title="Underline"><u>U</u></button>
+                  <button type="button" data-format="bold" aria-label="Bold" aria-pressed="false" title="Bold"><b>B</b></button>
+                  <button type="button" data-format="italic" aria-label="Italic" aria-pressed="false" title="Italic"><i>I</i></button>
+                  <button type="button" data-format="underline" aria-label="Underline" aria-pressed="false" title="Underline"><u>U</u></button>
                   <select class="format-palette entry-only" id="ink-color" aria-label="Text color">
                     <option value="" selected disabled>Text color</option><option value="red">Red</option><option value="blue">Blue</option><option value="green">Green</option><option value="purple">Purple</option>
                   </select>
