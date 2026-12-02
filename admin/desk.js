@@ -2084,4 +2084,13 @@ document.querySelector("#desk-logout").addEventListener("click", event => {
   });
 });
 
+if (location.origin === "https://commonhours.qd.je" || document.documentElement.hasAttribute("data-activity-preview")) {
+  void import("./activity-record.js").then(({ enableActivityApproval }) => enableActivityApproval(async () => {
+    if (!session || !draftOwner || desk.hidden) return;
+    const [account] = await api("admins?select=user_id&limit=1", { timeout: 5000 });
+    if (session && !desk.hidden && account?.user_id === draftOwner) {
+      return { user: draftOwner, expires: session.expires };
+    }
+  })).catch(() => { /* The local log is optional to the desk workflow. */ });
+}
 void initializeDesk();

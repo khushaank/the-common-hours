@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Local activity log | The Common Hours</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/activity.css">
+<script type="module" src="/activity-viewer.js"></script>
+</head>
+<body>
+<main class="shell activity">
+  <header class="section-heading">
+    <h1>Local activity log</h1>
+    <a href="https://commonhours.qd.je/folio-80f54af81f7d/">Live Writing Desk</a>
+  </header>
+  <p class="muted">Writing Desk activity in this browser. Times are shown in India Standard Time.</p>
+  <p id="activity-status" role="status">Opening the local activity log…</p>
+  <button id="connect-live" type="button" hidden>Use live sign-in</button>
+  <ol id="activity-list" aria-label="Activity, newest first" hidden></ol>
+  <p><noscript>Enable JavaScript to verify your sign-in and read the log.</noscript></p>
+</main>
+</body>
+</html>

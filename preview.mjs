@@ -14,8 +14,14 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
   console.error("Use a port from 0 to 65535. Port 0 picks an available port.");
   process.exit(1);
 }
-const files = new Set(app === "blog" ? [...blogFiles, "feed.xml"] : adminFiles);
 const built = app === "blog" && process.argv.includes("--built");
+const activity = app === "admin" && process.argv.includes("--activity");
+const files = new Set(app === "blog" ? [...blogFiles, "feed.xml"] :
+  adminFiles.filter(file => !file.startsWith("activity-") || activity));
+const activityFiles = new Map([
+  ["activity", "index.html"], ["activity/", "index.html"],
+  ["activity-viewer.js", "viewer.js"], ["activity.css", "style.css"],
+]);
 for (const file of sharedFiles) files.add(file);
 files.add("config.js");
 const types = { html: "text/html", css: "text/css", js: "text/javascript", jpg: "image/jpeg", webp: "image/webp", png: "image/png", svg: "image/svg+xml", webmanifest: "application/manifest+json", woff2: "font/woff2", txt: "text/plain", xml: "application/rss+xml", bin: "application/octet-stream" };
@@ -33,6 +39,13 @@ const server = createServer(async (request, response) => {
   try {
     const path = new URL(request.url, "http://localhost").pathname;
     const name = path === "/" ? "index.html" : path.slice(1);
+    const localFile = activity && activityFiles.get(name);
+    if (localFile) {
+      const asset = await readFile(new URL("./local-activity/" + localFile, import.meta.url), "utf8");
+      response.writeHead(200, { "Content-Type": types[localFile.split(".").pop()], "Cache-Control": "no-store" });
+      response.end(localFile === "index.html" ? withConnectSource(asset, config) : asset);
+      return;
+    }
     const file = app === "blog" && !name.includes(".") && generatedFile.test(name + ".html") ? name + ".html" : name;
     if (!files.has(file) && !(app === "blog" && generatedFile.test(file))) {
       response.writeHead(404);
@@ -55,6 +68,9 @@ const server = createServer(async (request, response) => {
       return;
     }
     if (file.endsWith(".html")) data = withConnectSource(data.toString("utf8"), config);
+    if (activity && file === "index.html") {
+      data = data.replace("<html lang=\"en\">", '<html lang="en" data-activity-preview>');
+    }
     response.writeHead(200, { "Content-Type": types[file.split(".").pop()] + (file.endsWith(".bin") ? "" : "; charset=utf-8"), "Cache-Control": "no-store" });
     response.end(data);
   } catch (error) {

@@ -78,7 +78,7 @@ test("preview sends security headers and defaults to a disconnected sandbox", as
     child.stderr.once("data", bytes => reject(new Error(bytes.toString())));
     child.stdout.once("data", bytes => resolve(bytes.toString().trim()));
   });
-  for (const path of ["logo.png", "does-not-exist"]) {
+  for (const path of ["logo.png", "does-not-exist", "activity/", "activity-record.js", "activity-auth.html"]) {
     const response = await fetch(new URL(path, address));
     assert.equal(response.status, path === "logo.png" ? 200 : 404);
     for (const [name, value] of Object.entries(securityHeaders)) assert.equal(response.headers.get(name), value);
@@ -87,6 +87,74 @@ test("preview sends security headers and defaults to a disconnected sandbox", as
   const config = await fetch(new URL("config.js", address)).then(response => response.text());
   assert.match(config, /export const url = ""/);
   assert.doesNotMatch(config, /production\.example|sb_publishable_fixture/);
+});
+
+test("the local activity page is opt-in and the preview serves only its named files", async t => {
+  const child = spawn(process.execPath, ["preview.mjs", "admin", "0", "--activity"], { cwd: import.meta.dirname,
+    env: { ...process.env, PREVIEW_SUPABASE_URL: "", PREVIEW_SUPABASE_PUBLISHABLE_KEY: "" },
+    stdio: ["ignore", "pipe", "pipe"] });
+  t.after(async () => { child.kill(); if (child.exitCode === null) await once(child, "exit"); });
+  const address = await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.stderr.once("data", bytes => reject(new Error(bytes.toString())));
+    child.stdout.once("data", bytes => resolve(bytes.toString().trim()));
+  });
+  const get = path => fetch(new URL(path, address));
+  const [desk, log, files] = await Promise.all([get(""), get("activity/"), get("local-activity/store.js")]);
+  const deskHtml = await desk.text();
+  assert.match(deskHtml, /<html lang="en" data-activity-preview>/);
+  assert.doesNotMatch(deskHtml, /href="\/activity/);
+  assert.equal(log.status, 200);
+  assert.equal(log.headers.get("cache-control"), "no-store");
+  assert.match(await log.text(), /id="activity-list"[^>]* hidden/);
+  assert.equal(files.status, 404);
+  await files.text();
+});
+
+test("the live activity connection requires the localhost opener and first-use approval", async () => {
+  const script = (await readFile(new URL("./admin/activity-auth.js", import.meta.url), "utf8"))
+    .replace(/^import[\s\S]+?from ".\/config\.js";\s*/, "");
+  const liveOrigin = "https://commonhours.qd.je";
+  const localOrigin = "http://127.0.0.1:8001";
+  const proof = { user: "user", expires: Date.now() + 60_000 };
+  const messages = [];
+  const store = new Map();
+  const rows = [{ at: new Date().toISOString(), action: "Saved cloud draft" }];
+  const listeners = new Map();
+  const approval = { hidden: true, addEventListener: (_, callback) => listeners.set("approve", callback) };
+  let promptReady;
+  const prompted = new Promise(resolve => { promptReady = resolve; });
+  const opener = { postMessage(data, target) {
+    messages.push({ data, target });
+    if (data.type === "activity-approval") promptReady();
+  } };
+  let verified = 0;
+  runInNewContext(script, {
+    url: "https://project.example", liveOrigin, localOrigin, activityId: value => typeof value === "string",
+    location: { origin: liveOrigin, hash: "#connection" },
+    window: { opener, addEventListener: (event, callback) => listeners.set(event, callback),
+      removeEventListener: event => listeners.delete(event), close() {} },
+    document: { querySelector: selector => selector === "#approve-activity" ? approval : {} },
+    localStorage: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) },
+    deskSession: () => ({ token: "verified-only-on-live" }),
+    verifyActivitySession: async () => { verified++; return proof; },
+    activityDatabase: async () => ({ close() {} }), readActivity: async () => rows,
+  });
+  const data = { type: "activity-connect", id: "connection", pairing: "browser-pairing" };
+  const receive = listeners.get("message");
+  receive({ origin: "https://other.example", source: opener, data });
+  receive({ origin: localOrigin, source: {}, data });
+  receive({ origin: localOrigin, source: opener, data: { ...data, id: "old-connection" } });
+  assert.equal(verified, 0);
+  receive({ origin: localOrigin, source: opener, data });
+  await prompted;
+  assert.equal(approval.hidden, false);
+  assert.deepEqual(messages.map(message => message.data.type), ["activity-ready", "activity-approval"]);
+  await listeners.get("approve")();
+  assert.equal(verified, 2);
+  assert.equal(messages.at(-1).data.rows, rows);
+  assert.ok(messages.every(message => message.target === localOrigin));
+  assert.doesNotMatch(JSON.stringify(messages), /verified-only-on-live/);
 });
 
 test("desk shares draft reviews through the review RPC without signed Storage URLs", async () => {

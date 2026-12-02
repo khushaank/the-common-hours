@@ -74,6 +74,16 @@ Local previews use no backend by default. To test sign-in and writes, set
 `PREVIEW_SUPABASE_URL` and `PREVIEW_SUPABASE_PUBLISHABLE_KEY` for your separate
 test project. `--live` explicitly connects the preview to the production setup.
 
+To read activity from the live Writing Desk, leave your signed-in live tab open,
+run `node preview.mjs admin 8001 --activity`, and open
+`http://127.0.0.1:8001/activity/` in the same browser. Approve the local log
+on the first connection. If your browser blocks the connection window, select
+**Use live sign-in**. The activity stays in that browser. The live connection
+shares account verification and activity with the local page. It does not pass
+your access token or refresh token. To record preview activity, sign in to the
+preview Writing Desk using a configured test project. Add `--live` only when
+you want the preview editor to use production data.
+
 The Writing Desk opens on **Dashboard** by default. Section links such as
 `#media` reopen that section when refreshed. **All entries** includes your saved
 drafts. **Save draft** on a published entry creates a private copy with a

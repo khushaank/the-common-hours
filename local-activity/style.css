@@ -1,0 +1,11 @@
+.activity { width: min(48rem, calc(100% - 32px)); margin-block: clamp(24px, 8vw, 72px); font-size: 16px; }
+.activity .section-heading { padding-block-end: 12px; border-block-end: 1px solid var(--line); }
+.activity a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+#activity-status { margin-block-start: 22px; }
+#connect-live { margin-block-start: 12px; min-height: 44px; }
+#activity-list { list-style: none; margin: 20px 0 0; padding: 0; border-block-start: 1px solid var(--line); }
+#activity-list li { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr); gap: 4px 16px; padding-block: 14px; border-block-end: 1px solid var(--line); }
+#activity-list time { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  #activity-list li { grid-template-columns: 1fr; }
+}
