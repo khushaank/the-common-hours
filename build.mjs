@@ -42,7 +42,7 @@ async function buildApp(app, destination, files, config, childDirectory, feature
   const sources = new Map(await Promise.all(browserAssets.map(async name => [name, await readFile(assetSource(app, name), "utf8")])));
   const release = createHash("sha256").update(await readFile(new URL(import.meta.url))).update(settings);
   for (const [name, source] of sources) release.update(name).update(source);
-  release.update(await readFile(assetSource(app, "index.html")));
+  for (const name of files.filter(name => name.endsWith(".html"))) release.update(await readFile(assetSource(app, name)));
   if (snapshot) {
     release.update(await readFile(new URL("./prerender.mjs", import.meta.url)));
     release.update(JSON.stringify([snapshot.posts, snapshot.photos, snapshot.comments, [...snapshot.images], [...snapshot.carousels], [...snapshot.carouselCovers]]));
@@ -71,10 +71,10 @@ async function buildApp(app, destination, files, config, childDirectory, feature
   for (const file of assets) {
     const source = assetSource(app, file);
     const target = new URL(file, output);
-    if (file === "index.html") {
+    if (file.endsWith(".html")) {
       const html = withConnectSource(await readFile(source, "utf8"), config);
       const document = html.replace(/\b(src|href)="([^"\s]+)"/g, (_, attr, path) => `${attr}="${version(path)}"`);
-      if (snapshot) {
+      if (snapshot && file === "index.html") {
         publicPages = renderPublicPages(document, snapshot, featured);
         for (const [name, data] of publicPages) await writeFile(new URL(name, output), data);
       } else await writeFile(target, document);
