@@ -267,6 +267,8 @@ test("entry type and status combine with search, and the Notes screen only shows
   assert.equal(list.children[0].children[0].textContent, "1.");
   assert.equal(list.children[0].children[1].textContent, "Market");
   assert.equal(list.children[0].children[1].tabIndex, 0);
+  assert.equal(list.children[0].children[2].className, "entry-actions");
+  assert.equal(list.children[0].children[2].children.length, 3);
   assert.equal(count.textContent, "1 of 4 entries");
   filter.value = "draft";
   render();

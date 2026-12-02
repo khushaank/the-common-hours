@@ -621,7 +621,10 @@ function renderPostList() {
       openSection("entry-stats", true);
       document.querySelector("#entry-stats-title").focus({ preventScroll: true });
     });
-    li.append(number, button, report, share, remove);
+    const actions = document.createElement("div");
+    actions.className = "entry-actions";
+    actions.append(report, share, remove);
+    li.append(number, button, actions);
     postList.append(li);
   }
   postList.scrollTop = scrollTop;

@@ -76,7 +76,8 @@ img { max-width: 100%; -webkit-user-drag: none; user-select: none; }
 .brand { display: inline-flex; align-items: center; gap: .24em; font: 34px/1 "Instrument Serif", Georgia, serif; letter-spacing: -.025em; }
 .brand-mark { width: .96em; height: .96em; flex: none; }
 .mast nav, .site-footer nav { display: flex; gap: 25px; color: var(--muted); font-size: 14px; }
-.mast nav { flex-wrap: wrap; font-weight: 500; }
+.mast nav, .site-footer nav { flex-wrap: wrap; }
+.mast nav { font-weight: 500; }
 .mast nav a, .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .mast nav a[aria-current] { color: var(--ink); text-decoration: underline; text-underline-offset: 7px; }
 .mast .search-icon { display: inline-flex; align-items: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 4px; background: transparent; border: 0; color: var(--ink); font: inherit; }
@@ -298,7 +299,7 @@ html:not(.home-page) .layout { margin-top: 49px; min-height: 48vh; }
 .home-page:has(.featured-photo[hidden]) .layout { margin-top: 36px; }
 .policy-page .layout { display: block; max-width: 680px; margin-inline: auto; }
 h1, h2, h3 { font: 500 38px/1.12 var(--serif); margin: 0; overflow-wrap: anywhere; }
-.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
 .section-head h1, .section-head h2 { font-size: clamp(38px, 4.7vw, 52px); letter-spacing: -.025em; }
 .section-note, .meta, .side-title, .post-nav span { color: var(--muted); font: 600 12px/1.5 var(--sans); }
 .section-note { white-space: nowrap; }
@@ -408,7 +409,7 @@ aside:empty { display: none; }
 .video-play-label span { margin-inline-end: 4px; }
 .video-link { font: 13px var(--sans); }
 .video .video-caption { margin: 6px 0 0; font: 15px/1.4 var(--sans); }
-.prose .attachment { border: 1px solid var(--line); color: var(--accent); background: var(--soft); border-radius: 4px; padding: 9px 12px; font: 600 14px/1.4 var(--sans); min-height: 42px; overflow-wrap: anywhere; cursor: pointer; }
+.prose .attachment { border: 1px solid var(--line); color: var(--accent); background: var(--soft); border-radius: 4px; padding: 9px 12px; font: 600 14px/1.4 var(--sans); min-height: 42px; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; }
 .attachment-status:not(:empty) { display: block; font: 13px var(--sans); color: var(--muted); margin-top: 5px; }
 .post-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin: 36px 0 30px; padding: 17px 0; border-block: 1px solid var(--line); }
 .post-nav a { font: 25px/1.18 var(--serif); overflow-wrap: anywhere; }
@@ -439,6 +440,9 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 .site-footer { border-top: 1px solid var(--line); color: var(--ink); font-size: 13px; }
 .offline-page { padding-block: clamp(36px, 10vh, 100px); }
 .offline-page h1 { margin: 0; }
+.not-found-page main { width: min(620px, calc(100% - 40px)); margin: 15vh auto 40px; }
+.not-found-page h1 { font: 400 clamp(38px, 7vw, 62px)/1.1 var(--serif); }
+.not-found-page main a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
 .offline-page ul { padding-inline-start: 1.25rem; }
 .offline-page li > a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; }
 .site-footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; }
@@ -461,8 +465,13 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
   .prose { font-size: 18px; }
 }
 @media (max-width: 350px) {
+  .wrap { width: calc(100% - 28px); }
   .mast { gap: 7px; }
   .brand { font-size: 24px; }
+  .mast nav { justify-content: flex-start; column-gap: 9px; }
+  .mast .search-icon { margin-inline-end: 0; }
+  .post-nav { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .post-nav a:last-child { text-align: start; }
 }
 
 @media print {
