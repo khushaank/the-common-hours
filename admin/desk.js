@@ -45,6 +45,7 @@ const inbox = document.querySelector("#privacy-requests");
 const draftIndicator = document.querySelector("#draft-indicator");
 const draftIcon = draftIndicator.querySelector("path");
 const draftStatus = document.querySelector("#draft-status");
+const clearDraftButton = document.querySelector("#clear-device-draft");
 const deskMenu = document.querySelector("#desk-menu");
 const deskNav = document.querySelector("#desk-nav");
 const sections = [...document.querySelectorAll("[data-section]")];
@@ -397,6 +398,7 @@ function updatePublishActions() {
   const needsSave = changed || Boolean(activePost);
   draftButton.disabled = busy || !needsSave;
   draftButton.textContent = needsSave ? "Save draft" : activeDraft ? "Draft saved" : "No changes";
+  clearDraftButton.hidden = !backupStored || !(activeDraft || activePost);
   const updating = activePost?.published || activeDraft?.source?.published;
   const publishLabel = updating ? (isNote ? "Update published note" : "Update published entry") : "Publish";
   publishButton.textContent = updating && compactEditor.matches ? "Update" : publishLabel;
@@ -480,6 +482,42 @@ function recoverDraft() {
   saveBackup();
   if (backupStored) showDraftStatus("device", "Changes recovered from this device.");
 }
+
+async function clearDeviceDraft() {
+  const source = activeDraft?.source || activePost;
+  const id = activeDraft?.slot || source.id;
+  const keys = [backupKey("draft:" + id)];
+  if (source) keys.push(backupKey(source.id));
+  const backups = keys.map(key => localStorage.getItem(key));
+  let saved;
+  try {
+    [saved] = await api(draftPath(id) + "&select=slot,fields,saved_at");
+  } catch (error) {
+    if (!source || !missingFeature(error)) throw error;
+  }
+  const [post] = !saved && source ? await api("posts?id=eq." + source.id) : [];
+  if (!saved && !post) throw new Error("The saved version is unavailable. Your device draft was kept.");
+  const restored = saved && draftEntry(saved);
+  if (keys.some((key, index) => localStorage.getItem(key) !== backups[index])) {
+    throw new Error("The device draft changed in another tab. Reopen the entry to review it.");
+  }
+  for (const key of keys) localStorage.removeItem(key);
+  drafts = drafts.filter(draft => draft.slot !== id);
+  if (saved) drafts.unshift(saved);
+  entriesRevision++;
+  if (restored) openEditor(undefined, restored);
+  else openEditor(post);
+  status.textContent = saved ? "Cloud draft restored." : post.published ? "Published version restored." : "Saved entry restored.";
+}
+
+clearDraftButton.addEventListener("click", async () => {
+  if (busy || clearDraftButton.hidden) return;
+  const target = activePost || activeDraft?.source
+    ? "the cloud draft, or the saved entry if there is no cloud draft" : "the cloud draft";
+  if (!confirm("Clear this device’s edits for this entry and restore " + target + "?")) return;
+  await run(clearDraftButton, clearDeviceDraft);
+  if (clearDraftButton.hidden) draftIndicator.focus({ preventScroll: true });
+});
 
 async function storeDraft(fields, source, id = source?.id || crypto.randomUUID()) {
   const [saved] = await api("working_drafts?on_conflict=user_id,slot", {

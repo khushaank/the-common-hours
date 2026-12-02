@@ -183,6 +183,7 @@ button:disabled { opacity: .52; cursor: default; }
 .editor-indicators { display: flex; align-items: center; gap: 10px; margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
 .editor-indicators svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .editor-count, .draft-indicator { display: inline-flex; align-items: center; gap: 5px; }
+#clear-device-draft { min-height: 44px; }
 .draft-indicator { position: relative; justify-content: center; width: 44px; height: 44px; color: var(--accent); border-inline-start: 1px solid var(--line); }
 .draft-indicator[data-state="unsaved"] { color: var(--muted); }
 #draft-status { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto auto; padding: 6px 9px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px #29271d24; opacity: 0; pointer-events: none; }
@@ -366,6 +367,7 @@ dialog .actions { justify-content: flex-end; }
   .format-tools[popover]:not(:popover-open) { display: none; }
   .tool-divider { display: none; }
   .editor-toolbar { flex-wrap: nowrap; gap: 4px; padding: 4px; }
+  .editor-toolbar:has(#clear-device-draft:not([hidden])) { flex-wrap: wrap; }
   .editor-indicators { gap: 4px; }
   .editor-count { gap: 4px; font-size: 12px; }
   .editor-body textarea { font-size: 16px; line-height: 1.7; }

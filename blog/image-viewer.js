@@ -3,23 +3,49 @@ import { coverPhoto, photoArrows, photoGallery, photoSlot } from "./carousel.js"
 const carousel = ".note-gallery[data-carousel]";
 const direction = event => event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
 
-function listenForSwipes(root, onSwipe) {
-  let start;
-  root.addEventListener("touchstart", event => {
-    if (event.touches.length !== 1) { start = null; return; }
-    const target = event.target.closest(".note-stage, .image-viewer");
-    if (target) start = { target, x: event.touches[0].clientX, y: event.touches[0].clientY };
-  }, { passive: true });
-  root.addEventListener("touchcancel", () => { start = null; }, { passive: true });
-  root.addEventListener("touchend", event => {
-    if (!start) return;
-    const { target, x, y } = start;
-    start = null;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - x;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(touch.clientY - y) * 1.5) return;
-    if (onSwipe(target, dx < 0 ? 1 : -1)) event.preventDefault();
-  }, { passive: false });
+function listenForSwipes(root, selector, onSwipe) {
+  let drag;
+  const reset = () => {
+    if (!drag) return;
+    drag.stage.removeAttribute("data-swiping");
+    drag.stage.style.removeProperty("--photo-drag");
+    drag = undefined;
+  };
+  root.addEventListener("pointerdown", event => {
+    if (!event.isPrimary) { reset(); return; }
+    if (event.pointerType === "mouse" || event.button !== 0 || event.target.closest("button:not(.zoom-image)")) return;
+    const stage = event.target.closest(selector);
+    if (!stage?.querySelector("[data-photo-step]:not([hidden])")) return;
+    drag = { stage, id: event.pointerId, x: event.clientX, y: event.clientY, width: stage.clientWidth };
+  });
+  root.addEventListener("pointermove", event => {
+    if (event.pointerId !== drag?.id) return;
+    const { stage, id, x, y, width } = drag;
+    const dx = event.clientX - x;
+    if (!drag.horizontal) {
+      const dy = Math.abs(event.clientY - y);
+      if (dy > 8 && dy > Math.abs(dx)) { reset(); return; }
+      if (Math.abs(dx) < 8 || Math.abs(dx) < dy * 1.25) return;
+      stage.setPointerCapture(id);
+      stage.setAttribute("data-swiping", "");
+      drag.horizontal = true;
+    }
+    const amount = dx < 0 ? 1 : -1;
+    const atEdge = stage.querySelector(`[data-photo-step="${amount}"]`).getAttribute("aria-disabled") === "true";
+    const offset = Math.min(Math.abs(dx), width * .45) * (atEdge ? .2 : 1);
+    stage.style.setProperty("--photo-drag", Math.sign(dx) * offset + "px");
+  });
+  root.addEventListener("pointerup", event => {
+    if (event.pointerId !== drag?.id) return;
+    const { stage, x, width, horizontal } = drag;
+    const dx = event.clientX - x;
+    reset();
+    if (horizontal && Math.abs(dx) >= Math.min(48, width * .14)) onSwipe(stage, dx < 0 ? 1 : -1);
+  });
+  root.addEventListener("pointercancel", event => { if (event.pointerId === drag?.id) reset(); });
+  root.addEventListener("lostpointercapture", event => {
+    if (event.pointerId === drag?.id && event.target === drag.stage) reset();
+  });
 }
 
 function galleryIndex(gallery) {
@@ -118,7 +144,7 @@ export function setupImageViewer() {
         const amount = direction(event);
         if (amount && step(amount)) event.preventDefault();
       });
-      listenForSwipes(dialog, (_, amount) => step(amount));
+      listenForSwipes(dialog, ".viewer-stage", (_, amount) => step(amount));
       dialog.addEventListener("close", () => {
         for (const image of dialog.querySelectorAll("img")) image.removeAttribute("src");
         gallery?.removeEventListener("note-photo-loaded", update);
@@ -154,12 +180,7 @@ export function setupNoteCarousels() {
     event.preventDefault();
     stepGallery(gallery, amount);
   });
-  listenForSwipes(document, (stage, amount) => {
-    const gallery = stage.querySelector(carousel);
-    if (!gallery) return false;
-    stepGallery(gallery, amount);
-    return true;
-  });
+  listenForSwipes(document, ".note-stage", (stage, amount) => stepGallery(stage.querySelector(carousel), amount));
 }
 
 const queuedNoteImages = new WeakSet();

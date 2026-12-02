@@ -148,7 +148,7 @@ export function renderArchive(posts, params, picture) {
       </details>
     </nav>${selection ? `<p class="status">Showing ${escape(selection)}</p>` : ""}
     ${entries.slice((page - 1) * archivePageSize, page * archivePageSize).map(post => post.is_note ? noteCard(post, value => value, picture) : `<article class="entry">
-      <p class="meta"><time datetime="${escape(post.published_on)}">${escape(post.published_on)}</time>${articleTopics(post).map(tag => `<a href="${href({ tag })}">${escape(tag)}</a>`).join(" · ")}</p>
+      <p class="meta"><time datetime="${escape(post.published_on)}">${escape(post.published_on)}</time>${articleTopics(post).map(tag => `<a class="tag" href="${href({ tag })}">${escape(tag)}</a>`).join(" · ")}</p>
       <h2 class="entry-title"><a href="${escape(pageHref({ post: post.slug }))}">${escape(post.title)}</a></h2><p>${escape(post.excerpt)}</p></article>`).join("") || "<p>No entries here yet.</p>"}
     ${totalPages > 1 ? `<nav class="pagination" aria-label="Archive pages">
       ${page > 1 ? `<a rel="prev" href="${href({ ...selected, page: page - 1 })}">← Previous</a>` : ""}

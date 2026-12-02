@@ -435,16 +435,20 @@ test("a published entry can be copied to a draft and a saved draft is private by
   const draftButton = element();
   const publishButton = element();
   const context = { activePost: { published: true }, activeDraft: undefined, dirty: () => false,
-    draftButton, publishButton, shareButton: element(), busy: false, isNote: false, compactEditor: { matches: false } };
+    draftButton, publishButton, clearDraftButton: element(), shareButton: element(),
+    backupStored: false, busy: false, isNote: false, compactEditor: { matches: false } };
   const update = runInNewContext(deskSource.slice(deskSource.indexOf("function updatePublishActions("), deskSource.indexOf("function readBackup(")) + "\nupdatePublishActions", context);
   update();
   assert.equal(publishButton.hidden, true);
   assert.equal(draftButton.disabled, false);
+  assert.equal(context.clearDraftButton.hidden, true);
   context.dirty = () => true;
+  context.backupStored = true;
   update();
   assert.equal(publishButton.textContent, "Update published entry");
   assert.equal(draftButton.disabled, false);
   assert.equal(draftButton.textContent, "Save draft");
+  assert.equal(context.clearDraftButton.hidden, false);
   context.activePost = undefined;
   context.activeDraft = { source: { published: true } };
   context.dirty = () => false;
@@ -452,9 +456,58 @@ test("a published entry can be copied to a draft and a saved draft is private by
   assert.equal(draftButton.disabled, true);
   assert.equal(draftButton.textContent, "Draft saved");
   assert.equal(publishButton.hidden, false);
+  assert.equal(context.clearDraftButton.hidden, false);
   context.activeDraft = undefined;
   update();
   assert.equal(publishButton.textContent, "Publish");
+  assert.equal(context.clearDraftButton.hidden, true);
+});
+
+test("clearing a device draft loads the latest cloud copy and preserves edits if restoration fails", async () => {
+  const published = { id: "post", published: true, body: "Published copy" };
+  const previousDraft = { slot: "post", fields: { body: "Old cloud copy" } };
+  const cloud = { slot: "post", fields: { body: "Latest cloud copy" } };
+  const opened = [];
+  const backups = new Map([["post", "Local changes"], ["draft:post", "Local changes to the cloud draft"],
+    ["other", "Another entry's changes"]]);
+  const context = {
+    activePost: published, activeDraft: undefined, drafts: [previousDraft], entriesRevision: 0, status: element(),
+    backupKey: id => id, draftPath: id => "working_drafts?slot=eq." + id,
+    localStorage: { getItem: key => backups.get(key), removeItem: key => backups.delete(key) },
+    api: async path => {
+      assert.equal(path, "working_drafts?slot=eq.post&select=slot,fields,saved_at");
+      throw new Error("Offline");
+    },
+    missingFeature: () => false, draftEntry: row => row, openEditor: (...args) => opened.push(args),
+  };
+  const clear = runInNewContext(deskSource.slice(deskSource.indexOf("async function clearDeviceDraft()"),
+    deskSource.indexOf('clearDraftButton.addEventListener("click"')) + "\nclearDeviceDraft", context);
+  await assert.rejects(clear(), /Offline/);
+  assert.equal(backups.get("post"), "Local changes");
+  assert.equal(backups.get("draft:post"), "Local changes to the cloud draft");
+  assert.equal(opened.length, 0);
+
+  context.api = async () => {
+    backups.set("draft:post", "Newer device edit");
+    return [cloud];
+  };
+  await assert.rejects(clear(), /changed in another tab/);
+  assert.equal(backups.get("draft:post"), "Newer device edit");
+
+  context.api = async () => [cloud];
+  await clear();
+  assert.deepEqual(opened.pop(), [undefined, cloud]);
+  assert.equal(context.drafts[0], cloud);
+  assert.equal(backups.has("post"), false);
+  assert.equal(backups.has("draft:post"), false);
+  assert.equal(backups.get("other"), "Another entry's changes");
+
+  backups.set("post", "Local changes");
+  context.api = async path => path === "posts?id=eq.post" ? [published] : [];
+  await clear();
+  assert.deepEqual(opened.pop(), [published]);
+  assert.equal(backups.has("post"), false);
+  assert.equal(context.status.textContent, "Published version restored.");
 });
 
 test("the next note number stays available after selecting a lower vacancy", () => {
