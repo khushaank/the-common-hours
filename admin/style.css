@@ -659,3 +659,11 @@ p.entry-stats-detail { margin-top: 10px; }
 .palette-menu:popover-open { display: grid; gap: 2px; }
 .format-tools .palette-menu-option { display: flex; justify-content: flex-start; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; font: 14px/1.4 var(--sans); text-align: left; }
 .palette-preview { display: inline-block; width: 18px; height: 18px; flex: none; border: 1px solid #7778; border-radius: 3px; }
+/* The two view controls have fixed equal widths, even in narrow toolbars. */
+.editor-mode { width: 92px; min-width: 92px; overflow: hidden; }
+.editor-mode button { flex: 0 0 44px; min-width: 44px; max-width: 44px; }
+.format-tools { scrollbar-width: none; }
+.format-tools::-webkit-scrollbar { display: none; }
+#more-formats { flex: none; }
+.format-tools #more-formats { position: sticky; right: 0; z-index: 2; background: var(--card); border: 1px solid var(--line); }
+@media (max-width: 600px) { .format-tools[popover] #more-formats { position: static; } }

@@ -28,7 +28,7 @@ export function mountReaderPoll(article, post) {
   section.innerHTML = prompt + '<form method="post"><fieldset><legend>' + escape(poll.question) + '</legend>' +
     poll.options.map((option, index) => '<label><input type="radio" name="choice" value="' + (index + 1) +
       '" required><span>' + escape(option) + '</span></label>').join("") +
-    '</fieldset><button type="submit">Vote</button></form><p class="status" role="status"></p>';
+    '</fieldset><button type="submit">Vote</button><button class="poll-clear" type="button">Clear selection</button></form><p class="status" role="status"></p>';
   article.append(section);
 
   const form = section.querySelector("form");
@@ -40,16 +40,25 @@ export function mountReaderPoll(article, post) {
   });
 
   function showTally(result) {
-    if (!result?.counts || !form.isConnected) return;
+    if (!result?.counts || !Array.isArray(result.counts) || result.counts.length !== poll.options.length || !section.isConnected) return;
     const total = result.counts.reduce((sum, count) => sum + count, 0);
     const results = document.createElement("div");
     results.className = "poll-results";
     results.innerHTML = '<h2>' + escape(poll.question) + '</h2><ul>' +
-      poll.options.map((option, index) => '<li><span>' + escape(option) +
-        (result.choice === index + 1 ? ' <small>· Your vote</small>' : '') + '</span><strong>' +
-        Number(result.counts[index]) + '</strong></li>').join("") + '</ul>';
-    const restoreFocus = form.contains(document.activeElement);
-    form.replaceWith(results);
+      poll.options.map((option, index) => {
+        const count = Math.max(0, Number(result.counts[index]) || 0);
+        const percentage = total ? Math.round(count / total * 100) : 0;
+        return '<li><div class="poll-result-heading"><span>' + escape(option) +
+          (result.choice === index + 1 ? ' <small>· Your vote</small>' : '') + '</span><strong>' +
+          count + ' <small>(' + percentage + '%)</small></strong></div>' +
+          '<div class="poll-result-track" aria-hidden="true"><span class="poll-result-bar" data-share="' + (total ? count / total : 0) + '"></span></div></li>';
+      }).join("") + '</ul>';
+    const current = section.querySelector("form, .poll-results");
+    if (!current) return;
+    const restoreFocus = current.contains(document.activeElement);
+    current.replaceWith(results);
+    requestAnimationFrame(() => results.querySelectorAll(".poll-result-bar").forEach(bar => { bar.style.setProperty("--share", bar.dataset.share); }));
+    try { localStorage.setItem(voteKey, JSON.stringify({ poll, result })); } catch { /* Optional offline results. */ }
     status.textContent = total + (total === 1 ? " vote" : " votes");
     if (restoreFocus) {
       status.tabIndex = -1;
@@ -57,9 +66,18 @@ export function mountReaderPoll(article, post) {
     }
   }
 
+  form.querySelector(".poll-clear").addEventListener("click", () => { form.reset(); status.textContent = "Selection cleared."; });
   const previous = voter || savedVoter();
   try {
-    if (previous && localStorage.getItem(voteKey)) {
+    const saved = localStorage.getItem(voteKey);
+    if (saved && saved !== "1") {
+      try {
+        const cached = JSON.parse(saved);
+        if (JSON.stringify(cached.poll) === JSON.stringify(poll)) showTally(cached.result);
+        else localStorage.removeItem(voteKey);
+      } catch { localStorage.removeItem(voteKey); }
+    }
+    if (previous && saved) {
       void read(previous, null).then(result => {
         if (result) showTally(result);
         else localStorage.removeItem(voteKey);

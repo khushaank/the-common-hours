@@ -407,6 +407,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   function choose([type, name, template], selected = "") {
     const { start, end } = command;
     closeMenu();
+    if (note && type === "library") { addNotePhoto(start, end); return; }
     if (note && type === "image") { addNotePhoto(start, end); return; }
     if (type === "@carousel" || type === "carousel") {
       addCarousel(start, end);
@@ -685,7 +686,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
     command = previewPanel.hidden ? { start: body.selectionStart, end: body.selectionEnd } : { start: visual.range() };
     if (button.id === "more-formats") {
-      matches = commands;
+      matches = [["library", "Image library"], ["link", "Link"], ...commands];
       active = 0;
       renderMenu();
     } else choose(toolbarFormats.find(([key]) => key === type) || [type, button.getAttribute("aria-label")],

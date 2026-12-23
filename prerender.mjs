@@ -228,7 +228,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
     const commentsSection = `<section class="comments"${discussion ? "" : " hidden"}><h2>Comments</h2><div id="comment-list" aria-live="polite">${discussion}</div></section>`;
     const postRevision = publicationRevision([post], true);
     if (post.is_note) {
-      page({ post: post.slug }, post.title, renderNoteDetail(post, date, notePicture) + renderPostNavigation(posts, post), post.excerpt || post.title, "article-page note-page");
+      page({ post: post.slug }, post.title, renderNoteDetail(post, date, notePicture) + renderPostNavigation(posts, post) + '<div class="reader-discussion">' + readerDiscussion(post) + '</div>', post.excerpt || post.title, "article-page note-page");
       continue;
     }
     const attachmentNames = new Map(mediaReferences(post.body).filter(reference => reference.kind === "file").map(reference =>
@@ -241,7 +241,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
         return `<a class="attachment" href="${attachments.get(id)}" download="${escape(attachmentNames.get(id) || "Attachment")}">${label}</a>`;
       })
       .replace(/href="\?post=([a-z0-9-]+)"/g, (_, slug) => `href="${publicFiles.has("entry-" + slug + ".html") ? pageHref({ post: slug }) : "./?post=" + slug}"`);
-    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} · By Ellis Vale</p><div class="prose" id="entry-body">${body}</div>${readerDiscussion(post)}</article>${navigation}${renderPostNavigation(posts, post)}${commentsSection}`, post.excerpt, "article-page");
+    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} · By Ellis Vale</p><div class="prose" id="entry-body">${body}</div></article>${navigation}${renderPostNavigation(posts, post)}<div class="reader-discussion">${readerDiscussion(post)}</div>${commentsSection}`, post.excerpt, "article-page");
   }
   for (const photo of photos) {
     const taken = photoDate(photo);

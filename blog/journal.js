@@ -220,7 +220,11 @@ async function renderPost(posts, index, firstBody) {
     const { enhanceAudio, enhanceVideos } = await import("./rich.js");
     enhanceAudio(content.querySelector("#entry-body"), fetchAttachment);
     enhanceVideos(content.querySelector("#entry-body"));
-    mountReaderPoll(content.querySelector(".article"), post);
+    content.querySelector(".reader-discussion")?.remove();
+    const noteDiscussion = document.createElement("div");
+    noteDiscussion.className = "reader-discussion";
+    content.querySelector(".post-nav").after(noteDiscussion);
+    mountReaderPoll(noteDiscussion, post);
     recordView("post", post.id);
     return;
   } else if (!retain) content.innerHTML = `<a class="back" href="./">← Back to the journal</a><article class="article">
@@ -237,8 +241,13 @@ async function renderPost(posts, index, firstBody) {
     if (existingNav) existingNav.outerHTML = previousNext;
     else content.querySelector(".comments").insertAdjacentHTML("beforebegin", previousNext);
   }
-  mountReaderPoll(content.querySelector(".article"), post);
   const discussion = content.querySelector(".comments");
+  content.querySelector(".article > .reader-poll, .article > .reader-prompt")?.remove();
+  content.querySelector(".reader-discussion")?.remove();
+  const pollContainer = document.createElement("div");
+  pollContainer.className = "reader-discussion";
+  discussion.before(pollContainer);
+  mountReaderPoll(pollContainer, post);
   discussion.insertAdjacentHTML("beforeend", `
     <form id="comment-form" method="post"><h3>Leave a comment</h3>
     <label>Display name <input name="display_name" autocomplete="name" required maxlength="60"></label>

@@ -148,7 +148,7 @@ md.renderer.rules.video = (tokens, index, options, env = {}) => {
     (title ? '<span class="video-caption" hidden>' + escape(title) + '</span>' : '') + '</div>';
   const player = label
     ? '<button class="video-play" type="button" data-player="' + escape(src) + '" aria-label="Play ' + escape(title || label + ' video') + '">' +
-      (poster && globalThis.navigator?.onLine ? '<img class="video-poster" src="' + escape(poster) + '" width="480" height="360" alt="" draggable="false" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') +
+      (poster && globalThis.navigator?.onLine !== false ? '<img class="video-poster" src="' + escape(poster) + '" width="480" height="360" alt="" draggable="false" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') +
       '<span class="video-play-label"><span aria-hidden="true">▶</span> Play video</span></button>'
     : '<video controls playsinline preload="none" src="' + escape(src) + '"></video>';
   return '<div class="video">' + player + (title ? '<p class="video-caption">' + escape(title) + '</p>' : "") +
@@ -260,7 +260,7 @@ export function plainNoteText(text) {
 }
 
 export function loadImageSlot(slot, loadImage, enlarge = false) {
-  return Promise.resolve().then(() => loadImage(slot.dataset.image)).then(image => {
+  return Promise.resolve().then(() => loadImage(slot.dataset.image)).then(async image => {
     const src = imageSource(image);
     if (!src) throw new Error();
     const picture = new Image(image.width, image.height);
@@ -269,6 +269,7 @@ export function loadImageSlot(slot, loadImage, enlarge = false) {
     picture.decoding = "async";
     picture.addEventListener("error", () => { slot.textContent = picture.alt || "Image unavailable"; });
     picture.src = src;
+    await picture.decode();
     if (enlarge) {
       const button = document.createElement("button");
       button.type = "button";

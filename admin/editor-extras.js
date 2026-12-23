@@ -86,8 +86,6 @@ export function setupEditorExtras({ editor, body, visual, previewBody, previewPa
     find.focus(); find.select();
   }
   function close() { findPanel.hidden = true; (source() ? body : previewBody).focus(); }
-  document.querySelector("#editor-open-find").addEventListener("click", () => open(false));
-  document.querySelector("#editor-open-replace").addEventListener("click", () => open(true));
   document.querySelector("#editor-find-close").addEventListener("click", close);
   document.querySelector("#editor-find-next").addEventListener("click", () => show(1));
   document.querySelector("#editor-find-previous").addEventListener("click", () => show(-1));

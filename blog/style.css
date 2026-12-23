@@ -520,3 +520,17 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 .prose pre { overflow-x: auto; max-width: 100%; padding: 16px; background: var(--soft, #edeedf); border: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) { #week-photo[data-live-pending] .slide { animation: none; } }
+.reader-discussion { max-width: 100%; }
+.reader-poll { background: #fbfaf7; border-color: #d9ded1; box-shadow: 0 8px 28px #263b2b0a; }
+.reader-poll label { width: 100%; align-items: center; margin: 6px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; }
+.reader-poll label:has(input:checked) { border-color: var(--accent); background: var(--soft); }
+.poll-results li { display: block; padding: 12px; margin: 8px 0; border: 1px solid var(--line); border-radius: 7px; }
+.poll-result-heading { display: flex; justify-content: space-between; gap: 12px; }
+.poll-result-track { height: 7px; margin-top: 9px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+.poll-result-bar { display: block; width: 100%; height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(var(--share, 0)); transition: transform 700ms ease; }
+.reader-poll .poll-clear { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .poll-result-bar { transition: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .media-slot img, .photo-ready img, .featured-photo:not([data-live-pending]) .slide > img, .video-poster { animation: image-reveal 600ms ease both; }
+  @keyframes image-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+}
