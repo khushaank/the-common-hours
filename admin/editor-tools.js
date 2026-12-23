@@ -672,7 +672,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     });
   }
   formatTools.addEventListener("mousedown", event => { if (!event.target.closest("select")) event.preventDefault(); });
-  formatTools.addEventListener("click", event => {
+  function formatClick(event) {
     const button = event.target.closest("[data-format], #more-formats");
     if (!button) return;
     const type = button.dataset?.format;
@@ -691,7 +691,10 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       renderMenu();
     } else choose(toolbarFormats.find(([key]) => key === type) || [type, button.getAttribute("aria-label")],
       previewPanel.hidden ? body.value.slice(command.start, command.end) : command.start.toString());
-  });
+  }
+  formatTools.addEventListener("click", formatClick);
+  document.querySelector("#more-formats").addEventListener("mousedown", event => event.preventDefault());
+  document.querySelector("#more-formats").addEventListener("click", formatClick);
   body.addEventListener("paste", event => {
     const text = event.clipboardData?.getData("text/plain") || "";
     const markdown = clipboardMarkdown(event.clipboardData, text);

@@ -667,3 +667,28 @@ p.entry-stats-detail { margin-top: 10px; }
 #more-formats { flex: none; }
 .format-tools #more-formats { position: sticky; right: 0; z-index: 2; background: var(--card); border: 1px solid var(--line); }
 @media (max-width: 600px) { .format-tools[popover] #more-formats { position: static; } }
+/* A single row keeps writing controls and status together. */
+.editor-toolbar { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+.editor-toolbar .editor-mode { flex: none; }
+.editor-toolbar .format-tools { flex: 1 1 auto; min-width: 0; }
+.editor-toolbar > :is(#editor-fullscreen, #more-formats) { flex: 0 0 40px; min-width: 40px; min-height: 40px; padding: 6px; }
+.editor-toolbar .editor-indicators { flex: 0 0 auto; margin: 0; }
+.editor-toolbar #clear-device-draft { min-height: 36px; }
+.editor-toolbar .draft-indicator { height: 36px; width: 36px; }
+@media (max-width: 600px) {
+  .editor-toolbar #format-overflow { display: inline-grid; flex: 0 0 40px; }
+  .editor-toolbar .format-tools[popover] { flex-wrap: wrap; }
+  .editor-toolbar .editor-count svg { display: none; }
+  .editor-toolbar .editor-count { font-size: 11px; }
+  .editor-toolbar > :is(#editor-fullscreen, #more-formats) { flex-basis: 36px; min-width: 36px; }
+  .editor-toolbar .draft-indicator { width: 27px; }
+}
+#editor-media-dialog { width: min(760px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: 0 18px 60px #1c2c2040; }
+.editor-media-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.editor-media-header button { width: 38px; height: 38px; min-height: 38px; padding: 0; border: 0; border-radius: 50%; background: transparent; font: 28px/1 var(--sans); }
+.editor-media-header button:hover { background: var(--soft); }
+.editor-media-content { padding: clamp(14px, 3vw, 24px); }
+.editor-media-content .video-play { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16/9; padding: 0; overflow: hidden; border: 0; border-radius: 8px; background: #20251f; }
+.editor-media-content .video-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.editor-media-content .video-play-label { position: relative; z-index: 1; }
+.editor-media-content .video-link { margin: 10px 0 0; }

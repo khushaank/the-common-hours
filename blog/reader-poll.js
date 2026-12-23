@@ -1,4 +1,5 @@
 import { escape, request } from "./common.js";
+import { pollHeading } from "./reader-discussion.js";
 
 const voterKey = "common-hours:poll-voter";
 let voter;
@@ -25,7 +26,7 @@ export function mountReaderPoll(article, post) {
   section.setAttribute("aria-label", "Reader poll");
   const prompt = post.is_note || !post.reader_prompt ? "" :
     '<p class="reader-prompt">' + escape(post.reader_prompt) + "</p>";
-  section.innerHTML = prompt + '<form method="post"><fieldset><legend>' + escape(poll.question) + '</legend>' +
+  section.innerHTML = prompt + '<form method="post"><fieldset><legend>' + escape(pollHeading(poll.question)) + '</legend>' +
     poll.options.map((option, index) => '<label><input type="radio" name="choice" value="' + (index + 1) +
       '" required><span>' + escape(option) + '</span></label>').join("") +
     '</fieldset><button type="submit">Vote</button><button class="poll-clear" type="button">Clear selection</button></form><p class="status" role="status"></p>';
@@ -44,13 +45,11 @@ export function mountReaderPoll(article, post) {
     const total = result.counts.reduce((sum, count) => sum + count, 0);
     const results = document.createElement("div");
     results.className = "poll-results";
-    results.innerHTML = '<h2>' + escape(poll.question) + '</h2><ul>' +
+    results.innerHTML = '<h2>' + escape(pollHeading(poll.question)) + '</h2><ul>' +
       poll.options.map((option, index) => {
         const count = Math.max(0, Number(result.counts[index]) || 0);
-        const percentage = total ? Math.round(count / total * 100) : 0;
         return '<li><div class="poll-result-heading"><span>' + escape(option) +
-          (result.choice === index + 1 ? ' <small>· Your vote</small>' : '') + '</span><strong>' +
-          count + ' <small>(' + percentage + '%)</small></strong></div>' +
+          (result.choice === index + 1 ? ' <small>· Your vote</small>' : '') + '</span></div>' +
           '<div class="poll-result-track" aria-hidden="true"><span class="poll-result-bar" data-share="' + (total ? count / total : 0) + '"></span></div></li>';
       }).join("") + '</ul>';
     const current = section.querySelector("form, .poll-results");
@@ -59,7 +58,7 @@ export function mountReaderPoll(article, post) {
     current.replaceWith(results);
     requestAnimationFrame(() => results.querySelectorAll(".poll-result-bar").forEach(bar => { bar.style.setProperty("--share", bar.dataset.share); }));
     try { localStorage.setItem(voteKey, JSON.stringify({ poll, result })); } catch { /* Optional offline results. */ }
-    status.textContent = total + (total === 1 ? " vote" : " votes");
+    status.textContent = "Vote recorded.";
     if (restoreFocus) {
       status.tabIndex = -1;
       status.focus();

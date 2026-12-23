@@ -534,3 +534,4 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
   .media-slot img, .photo-ready img, .featured-photo:not([data-live-pending]) .slide > img, .video-poster { animation: image-reveal 600ms ease both; }
   @keyframes image-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 }
+.reader-poll .reader-prompt { margin-bottom: clamp(26px, 4vw, 40px); }
