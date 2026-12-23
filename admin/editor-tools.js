@@ -1,7 +1,7 @@
 import { attachmentLimit, imageSource, missingFeature, readMediaImage, videoFrom } from "./common.js";
 import { noteReferenceLimit, readNote, writeNote } from "./note.js";
 import { carouselMarkup } from "./carousel.js";
-import { renderMarkup, renderNoteText, renderText } from "./rich.js";
+import { renderMarkup, renderNoteBlocks, renderNoteText, renderText } from "./rich.js";
 import { clipboardMarkdown, createVisualEditor, visualMarkdown } from "./visual-editor.js";
 
 
@@ -45,7 +45,9 @@ const toolbarFormats = [
   ["@carousel", "Photo carousel"],
   ["list", "Bulleted list", "- List item"],
   ["numbered", "Numbered list", "1. List item"],
-  ["quote", "Quote", "> Quote"],
+  ["quote", "Book quote"],
+  ["code", "Code block"],
+  ["audio", "Audio"],
   ["library", "Image library"],
   ["video", "Embed video"],
   ["link", "Link"],
@@ -58,6 +60,10 @@ const inlineFormats = {
 };
 const commands = [
   ["image", "Image"],
+  ["audio", "Audio"],
+  ["quote", "Book quote"],
+  ["code", "Code block"],
+  ["video", "Video"],
   ["carousel", "Photo carousel"],
   ["file", "File"],
   ["pdf", "PDF"],
@@ -67,10 +73,18 @@ const commands = [
 
 export const isSupportedImage = file => allowedImages.has(file.type);
 
+const imageNames = new WeakMap();
+export const imageName = file => imageNames.get(file) || file.name.slice(0, 200);
 export function promptImageAlt(file) {
-  const alt = prompt("Describe the image for readers who cannot see it.\n" + file.name)?.trim();
-  if (alt?.length > 200) throw new Error("Use 200 characters or fewer for alt text.");
-  return alt;
+  const name = prompt("Image name", file.name)?.trim();
+  if (name === undefined) return null;
+  if (name.length > 200) throw new Error("Use 200 characters or fewer for the image name.");
+  imageNames.set(file, name || file.name.slice(0, 200));
+  const alt = prompt("Alt text (optional; defaults to the image name).\n" + file.name);
+  if (alt === null) return null;
+  const value = alt.trim() || imageName(file);
+  if (value.length > 200) throw new Error("Use 200 characters or fewer for alt text.");
+  return value;
 }
 
 export async function entryExcerpt(body, title, markdown = true) {
@@ -123,8 +137,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   const entryDialog = document.querySelector("#entry-link-dialog");
   const entrySearch = document.querySelector("#entry-link-search");
   const entryResults = document.querySelector("#entry-link-results");
-  const entryFile = document.querySelector("#entry-file");
-  const uploadButton = document.querySelector("#more-formats");
   let insertion;
   let command;
   let active = 0;
@@ -138,7 +150,6 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   let noteAssets = { photos: [], references: [], carousels: [] };
   const carouselTitles = new Map();
   let editorRevision = 0;
-  let uploadRange;
   const previewImages = new Map();
   const image = id => {
     if (!previewImages.has(id)) previewImages.set(id, loadImage(api, id).catch(error => {
@@ -150,6 +161,9 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   const visual = createVisualEditor(previewBody, image, () => note);
   const bodyControl = () => previewPanel.hidden ? body : previewBody;
   const focus = () => bodyControl().focus();
+  if (body.ownerDocument) void import("./editor-extras.js").then(({ setupEditorExtras }) => setupEditorExtras({
+    editor, body, visual, previewBody, previewPanel, image, attachments, isNote: () => note, replace,
+  })).catch(() => { status.textContent = "Additional editor tools could not load. Reload the desk."; });
 
   function checkSpace(length, start, end) {
     const replaced = typeof start === "number" ? end - start : start.toString().length;
@@ -209,9 +223,9 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     if (note && trigger === "@") {
       matches = [["@image", "Add a photo"], ["@carousel", "Photo carousel"]].filter(([key]) => key.slice(1).startsWith(query));
     } else if (note) {
-      matches = getEntries().filter(entry => entry.published && !entry.is_note &&
+      matches = [...commands.filter(([key, name]) => key.startsWith(query) || name.toLowerCase().startsWith(query)), ...getEntries().filter(entry => entry.published && !entry.is_note &&
         [entry.slug, entry.title].some(field => field.toLowerCase().includes(query)))
-        .slice(0, 12).map(entry => [entry.slug, entry.title, entry]);
+        .slice(0, 12).map(entry => [entry.slug, entry.title, entry])];
     } else if (trigger === "@") {
       const saved = getReferences().filter(ref => ref.alias.startsWith(query) || ref.label.toLowerCase().startsWith(query));
       const entries = getEntries().filter(entry => entry.published && query &&
@@ -254,6 +268,38 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
 
   const noteAttachments = document.querySelector("#note-attachments");
 
+  let draggedNote;
+  function addReorder(item, assets, asset) {
+    item.draggable = true;
+    item.addEventListener("dragstart", event => {
+      draggedNote = { assets, asset };
+      event.dataTransfer.setData("text/x-common-hours-note", "move");
+      event.dataTransfer.effectAllowed = "move";
+    });
+    item.addEventListener("dragend", () => { draggedNote = null; });
+    function move(from, to) {
+      if (from === to || to < 0 || to >= assets.length) return;
+      const [value] = assets.splice(from, 1);
+      assets.splice(to, 0, value);
+      renderNoteAssets();
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    item.addEventListener("dragover", event => { if (draggedNote?.assets === assets) event.preventDefault(); });
+    item.addEventListener("drop", event => {
+      event.preventDefault();
+      if (draggedNote?.assets === assets) move(assets.indexOf(draggedNote.asset), assets.indexOf(asset));
+      draggedNote = null;
+    });
+    for (const [step, label] of [[-1, "Move up"], [1, "Move down"]]) {
+      const button = document.createElement("button");
+      button.type = "button"; button.textContent = step < 0 ? "↑" : "↓";
+      button.setAttribute("aria-label", label);
+      button.disabled = assets.indexOf(asset) + step < 0 || assets.indexOf(asset) + step >= assets.length;
+      button.addEventListener("click", () => move(assets.indexOf(asset), assets.indexOf(asset) + step));
+      item.append(button);
+    }
+  }
+
   function renderNoteAssets() {
     const items = [];
     for (const assets of [noteAssets.photos, noteAssets.references]) {
@@ -271,17 +317,22 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
           focus();
         });
         if (asset.id) {
-          const thumbnail = document.createElement("img");
-          thumbnail.alt = "";
+          const thumbnail = document.createElement("span");
+          thumbnail.textContent = "▧";
           item.append(thumbnail);
-          void image(asset.id).then(result => {
-            const src = imageSource(result);
-            if (thumbnail.isConnected && src) thumbnail.src = src;
-          }).catch(() => {});
+          item.className = "editor-media";
+          item.dataset.image = asset.id;
+          item.dataset.alt = asset.alt || "";
+          const preview = document.createElement("button");
+          preview.type = "button";
+          preview.dataset.mediaPreview = "";
+          preview.textContent = "Preview";
+          item.append(preview);
         }
         const title = document.createElement("span");
         title.textContent = label;
         item.append(title, remove);
+        addReorder(item, assets, asset);
         items.push(item);
       }
     }
@@ -300,6 +351,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
         focus();
       });
       item.append(label, remove);
+      addReorder(item, noteAssets.carousels, id);
       items.push(item);
     }
     noteAttachments.replaceChildren(...items);
@@ -355,11 +407,12 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   function choose([type, name, template], selected = "") {
     const { start, end } = command;
     closeMenu();
-    if (type === "@carousel" || type === "carousel" && !note) {
+    if (note && type === "image") { addNotePhoto(start, end); return; }
+    if (type === "@carousel" || type === "carousel") {
       addCarousel(start, end);
       return;
     }
-    if (note) {
+    if (note && (type === "@image" || getEntries().some(entry => entry.slug === type))) {
       if (type === "@image") { addNotePhoto(start, end); return; }
       if (noteAssets.references.some(reference => reference.slug === type)) {
         status.textContent = "This article is already referenced.";
@@ -387,8 +440,8 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       return;
     }
     if (type === "library") {
-      openImageLibrary(({ id, alt }) => {
-        replace("\n\n![" + markdownLabel(alt) + "](media:" + id + ")\n\n", start, end);
+      openImageLibrary(({ id, alt, title }) => {
+        replace("\n\n![" + markdownLabel(alt) + "](media:" + id + (title ? ' "' + title.replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ") + '"' : "") + ")\n\n", start, end);
       }, focus, message => { status.textContent = message; });
       return;
     }
@@ -426,16 +479,26 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     const label = insert.elements.namedItem("label");
     const url = insert.elements.namedItem("url");
     const file = insert.elements.namedItem("file");
-    const isFile = ["image", "file", "pdf"].includes(type);
-    label.parentElement.firstChild.textContent = type === "image" ? "Alt text " : "Link text ";
-    label.parentElement.hidden = label.disabled = !(type === "image" || type === "link");
-    url.parentElement.hidden = url.disabled = isFile;
+    const isBlock = type === "quote" || type === "code";
+    const isFile = ["image", "file", "pdf", "audio"].includes(type);
+    const imageNameField = insert.elements.namedItem("image_name");
+    if (imageNameField) imageNameField.parentElement.hidden = imageNameField.disabled = type !== "image";
+    const blockText = insert.elements.namedItem("block_text");
+    if (blockText) {
+      blockText.parentElement.hidden = blockText.disabled = !isBlock;
+      blockText.required = isBlock;
+      blockText.value = isBlock ? selected : "";
+      blockText.parentElement.firstChild.textContent = type === "code" ? "Code " : "Quote ";
+    }
+    label.parentElement.firstChild.textContent = type === "image" ? "Alt text (optional) " : type === "quote" ? "Book title (optional) " : type === "code" ? "Language (optional) " : "Link text ";
+    label.parentElement.hidden = label.disabled = !(isBlock || type === "image" || type === "link");
+    url.parentElement.hidden = url.disabled = isFile || isBlock;
     file.parentElement.hidden = file.disabled = !isFile;
     file.parentElement.firstChild.textContent = name + " ";
-    label.required = !label.disabled;
+    label.required = type === "link";
     url.required = !url.disabled;
     file.required = isFile;
-    file.accept = type === "image" ? imageTypes : type === "pdf" ? "application/pdf,.pdf" : "";
+    file.accept = type === "image" ? imageTypes : type === "pdf" ? "application/pdf,.pdf" : type === "audio" ? "audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" : "";
     dialog.showModal();
   }
 
@@ -614,7 +677,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     const type = button.dataset?.format;
     closeFormats();
     if (Object.hasOwn(inlineFormats, type)) { formatInline(type); return; }
-    const visualCommands = { quote: "formatBlock", list: "insertUnorderedList",
+    const visualCommands = { list: "insertUnorderedList",
       numbered: "insertOrderedList", divider: "insertHorizontalRule" };
     if (!previewPanel.hidden && visualCommands[type]) {
       visual.format(visualCommands[type], type === "quote" ? "blockquote" : undefined);
@@ -622,35 +685,11 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
     command = previewPanel.hidden ? { start: body.selectionStart, end: body.selectionEnd } : { start: visual.range() };
     if (button.id === "more-formats") {
-      uploadRange = { ...command, revision: editorRevision, value: body.value };
-      closeMenu();
-      entryFile.click();
-    } else choose(note ? [type, button.getAttribute("aria-label")] : toolbarFormats.find(([key]) => key === type),
+      matches = commands;
+      active = 0;
+      renderMenu();
+    } else choose(toolbarFormats.find(([key]) => key === type) || [type, button.getAttribute("aria-label")],
       previewPanel.hidden ? body.value.slice(command.start, command.end) : command.start.toString());
-  });
-  entryFile.addEventListener("change", async () => {
-    const [file] = entryFile.files;
-    const range = uploadRange;
-    entryFile.value = "";
-    if (!file || !range) return;
-    uploadButton.disabled = true;
-    try {
-      const image = isSupportedImage(file);
-      const alt = image ? promptImageAlt(file) : "";
-      if (image && !alt) return;
-      checkSpace(markdownLabel(alt || file.name.slice(0, 200)).length + 56, range.start, range.end);
-      status.textContent = "Uploading " + file.name + "…";
-      const asset = await attachments.uploadMedia(file, alt);
-      if (range.revision !== editorRevision || range.value !== body.value) {
-        status.textContent = "Upload saved in Media. The entry changed during upload.";
-        return;
-      }
-      const label = markdownLabel(alt || asset.title);
-      const text = image ? "![" + label + "](media:" + asset.id + ")" : "[" + label + "](attachment:" + asset.id + ")";
-      replace("\n\n" + text + "\n\n", range.start, range.end);
-      status.textContent = "Upload inserted.";
-    } catch (error) { status.textContent = error.message; }
-    finally { uploadButton.disabled = false; }
   });
   body.addEventListener("paste", event => {
     const text = event.clipboardData?.getData("text/plain") || "";
@@ -696,17 +735,31 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       const file = fields.get("file");
       let text;
       if (type === "image") {
-        if (!label) throw new Error("Describe the image for readers who cannot see it.");
+        const name = fields.get("image_name")?.trim() || file.name.slice(0, 200);
+        const imageAlt = plainLabel || name;
         checkSpace(label.length + 51, start, end);
         insertStatus.textContent = "Preparing image…";
-        const image = await attachments.uploadMedia(file, plainLabel);
-        text = "\n\n![" + label + "](media:" + image.id + ")\n\n";
-      } else if (type === "file" || type === "pdf") {
+        const image = await attachments.uploadMedia(file, imageAlt, name);
+        text = "\n\n![" + markdownLabel(imageAlt) + "](media:" + image.id + ' "' + name.replace(/[\\"]/g, "\\$&") + '")\n\n';
+      } else if (type === "quote" || type === "code") {
+        const content = fields.get("block_text") || "";
+        if (!content.trim()) throw new Error("Enter text to insert.");
+        if (type === "quote") {
+          const citation = plainLabel ? "\n> — *" + markdownLabel(plainLabel) + "*" : "";
+          text = "\n\n" + content.split("\n").map(line => "> " + line).join("\n") + citation + "\n\n";
+        } else {
+          const runs = [...content.matchAll(/`+/g)].map(match => match[0].length);
+          const fence = "`".repeat(Math.max(3, ...runs.map(length => length + 1)));
+          const language = /^[a-z0-9_+-]{0,30}$/i.test(plainLabel) ? plainLabel : "";
+          text = "\n\n" + fence + language + "\n" + content + "\n" + fence + "\n\n";
+        }
+      } else if (type === "file" || type === "pdf" || type === "audio") {
         if (!file?.size || file.size > attachmentLimit) throw new Error("Choose a file up to 25 MB.");
         if (type === "pdf" && !/\.pdf$/i.test(file.name)) throw new Error("Choose a PDF file.");
+        if (type === "audio" && !/\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(file.name)) throw new Error("Choose a supported audio file.");
         const filename = markdownLabel(file.name);
         attachmentId ??= crypto.randomUUID();
-        text = "\n\n[" + filename + "](attachment:" + attachmentId + ")\n\n";
+        text = "\n\n" + (type === "audio" ? "::audio " : "") + "[" + filename + "](attachment:" + attachmentId + ")\n\n";
         checkSpace(text.length, start, end);
         insertStatus.textContent = "Uploading " + file.name + "…";
         await attachments.upload(attachmentId, file);
@@ -738,7 +791,7 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     try {
       if (value !== previousBody) {
         previousBody = value;
-        if (note) previewBody.innerHTML = renderNoteText(value);
+        if (note) previewBody.innerHTML = renderNoteBlocks(value, true);
         else renderText(previewBody, value, image, { markdown: displayMarkdown, editable: true });
       }
     } catch {

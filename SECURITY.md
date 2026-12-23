@@ -232,3 +232,25 @@ MFA, media visibility, budget exhaustion/reset, and expired/unreferenced review 
 
 This is a local fixture test, not a verification of production grants, Storage,
 Edge Function deployment, or the older app's integration.
+
+## December 2026 editor/media update
+
+Apply `supabase/editor-media-security.sql` manually before publishing this update.
+It adds restrictive INSERT/UPDATE/DELETE policies for editorial tables and the
+journal attachment bucket. They require an existing admin membership and an
+`aal2` session, in addition to the existing policies and column grants. This
+follows [Supabase's documented MFA enforcement pattern](https://supabase.com/docs/guides/auth/auth-mfa).
+The migration grants no new public write privileges. The attachment read policy
+continues to require a published entry with an exact attachment reference and
+now supports published Notes. The new audio directive deliberately contains a
+standard attachment reference so the existing review authorization and deletion
+checks still recognize it. Public snapshots may copy published attachments;
+unpublishing still requires rebuilding the static site to remove those copies.
+
+Media previews load only after the author's action. Audio uses native controls,
+no autoplay, and authenticated/public attachment fetching through the existing
+paths. Blob media playback is allowed by CSP; executable inline scripts and raw
+HTML remain blocked. Search replacements are literal text, and external drops
+cannot supply executable editor markup. Featured-image persistence is limited
+to public images. These checks do not certify the deployed database state;
+run the existing verification SQL after applying the migrations.

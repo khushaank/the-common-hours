@@ -57,7 +57,7 @@ export function setupPhotoTools(api, openLibrary, onMediaChange = () => {}) {
     for (const name of ["title", "alt"]) {
       const field = form.elements.namedItem(name);
       field.value = photo?.[name] || "";
-      field.required = Boolean(photo);
+      field.required = name === "title" && Boolean(photo);
     }
     save.textContent = photo ? "Save photo" : "Feature photos";
     save.disabled = !ready || !photo;
@@ -160,7 +160,7 @@ export function setupPhotoTools(api, openLibrary, onMediaChange = () => {}) {
         const input = document.createElement("input");
         label.textContent = title;
         input.name = name + "-" + entry.id;
-        input.required = true;
+        input.required = name === "title";
         input.maxLength = maxLength;
         input.value = entry[name];
         input.addEventListener("input", () => { entry[name] = input.value.trim(); });
@@ -172,7 +172,7 @@ export function setupPhotoTools(api, openLibrary, onMediaChange = () => {}) {
     save.disabled = !ready || !pending.length;
   }
   files.addEventListener("change", () => {
-    preparePhotos([...files.files].map(file => ({ file, id: crypto.randomUUID(), title: "", alt: "" })));
+    preparePhotos([...files.files].map(file => ({ file, id: crypto.randomUUID(), title: file.name.slice(0, 160), alt: "" })));
   });
   pick.addEventListener("click", () => openLibrary(image => {
     edit();
@@ -189,10 +189,10 @@ export function setupPhotoTools(api, openLibrary, onMediaChange = () => {}) {
     try {
       if (current) {
         const record = {
-          title: formData.get("title").trim(), alt: formData.get("alt").trim(),
+          title: formData.get("title").trim(), alt: formData.get("alt").trim() || formData.get("title").trim(),
         };
         if (!record.title || !record.alt) throw new Error("Enter a title and alt text.");
-        if (!photoText(record.title) || !photoText(record.alt)) throw new Error("Use descriptive titles and alt text, without filenames or URLs.");
+        if (!record.title) throw new Error("Enter an image name.");
         status.textContent = "Saving photo…";
         const [saved] = await api("weekly_photos?" + activePhotos + "&id=eq." + current.id, {
           method: "PATCH", body: record, prefer: "return=representation",
@@ -201,10 +201,12 @@ export function setupPhotoTools(api, openLibrary, onMediaChange = () => {}) {
         edit(saved);
       } else {
         if (!pending.length) throw new Error("Choose one or more photos.");
-        if (pending.some(entry => !photoText(entry.title) || !photoText(entry.alt))) throw new Error("Add a descriptive title and alt text for every photo, without filenames or URLs.");
+        for (const entry of pending) entry.alt ||= entry.title || entry.file?.name.slice(0, 200) || "Image";
+        if (pending.some(entry => !entry.title)) throw new Error("Add an image name for every photo.");
         const rows = [];
         for (const [index, entry] of pending.entries()) {
           status.textContent = "Preparing photo " + (index + 1) + " of " + pending.length + "…";
+          entry.alt ||= entry.title || entry.file?.name.slice(0, 200) || "Image";
           if (!entry.media) {
             entry.media = await uploadImage(api, entry.file, entry.alt);
             onMediaChange();

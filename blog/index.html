@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fbfaf7">
 <meta name="description" content="The Common Hours, an independent journal by Ellis Vale.">
 <meta name="referrer" content="same-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GkyGV9Lfb30cBTMvpUMnPVE9h6RJnrNmC2VcocGMxQs='; worker-src 'self'; manifest-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; media-src https:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GkyGV9Lfb30cBTMvpUMnPVE9h6RJnrNmC2VcocGMxQs='; worker-src 'self'; manifest-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' blob: https:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>const l=new URLSearchParams(location.search),w=l.get("view");if(["archive","notes","topics","photos","start","series","privacy","terms","collections","photo-essays"].includes(w)){const t=new URL(w,location.href);l.delete("view");l.delete("post");t.search=l.toString();t.hash=location.hash;location.replace(t.href)}const q=new URLSearchParams(document.documentElement.dataset.route),f=location.pathname.split("/").pop().replace(/\.html$/,"");if(!q.size&&f&&f!=="index"){if(f.startsWith("entry-"))q.set("post",f.slice(6));else if(f.startsWith("photo-")&&f!=="photo-essays"){q.set("view","photo");q.set("photo",f.slice(6))}else q.set("view",f)}for(const[k,v]of new URLSearchParams(location.search))q.set(k,v);const v=q.get("view"),p=q.get("post"),h=document.documentElement;h.classList.remove("article-page","home-page","wide-page","policy-page");if(p)h.classList.add("article-page");if(v==="search"||v==="saved"||!["view","post","month","tag","series","page"].some(k=>q.has(k)))h.classList.add("home-page");h.dataset.journalPage=({notes:"notes",photos:"photos",photo:"photo",archive:"archive",topics:"archive",series:"archive",review:"article",privacy:"article",terms:"article"})[v]|| (p?"article":"journal");if(["notes","photos","photo","review","start","series","topics"].includes(v)||q.get("series"))h.classList.add("wide-page");if(v==="privacy"||v==="terms")h.classList.add("policy-page");</script>
 <title>The Common Hours - An independent journal</title>
 <link rel="icon" href="logo.png" type="image/png" sizes="256x256">
@@ -50,7 +50,7 @@
 </header>
 <main class="wrap">
   <div id="featured-photo">
-  <figure class="featured-photo" id="week-photo" aria-label="Featured Photo" aria-busy="true" hidden>
+  <figure class="featured-photo" id="week-photo" data-live-pending aria-label="Featured Photo" aria-busy="true" hidden>
     <div class="slide" role="group" aria-label="Photo carousel">
       <img width="1200" height="800" alt="" draggable="false" decoding="async" fetchpriority="high">
       <span class="slide-label" aria-hidden="true">Featured Photo</span>

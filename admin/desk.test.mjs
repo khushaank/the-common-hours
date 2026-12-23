@@ -63,7 +63,6 @@ test("toolbar formats only the selection and keeps slash command insertion worki
   for (const [format, selected, result] of [
     ["bold", "some words", "**some words**"],
     ["italic", "some words", "*some words*"],
-    ["quote", "First\nSecond", "> First\n> Second"],
     ["list", "First\nSecond", "- First\n- Second"],
     ["numbered", "First\nSecond", "1. First\n2. Second"],
   ]) {
@@ -139,8 +138,8 @@ test("slash menu omits toolbar formatting and retains every other insert command
   const view = editorTools("/", 1, 1);
   view.body.dispatchEvent(new Event("input"));
   const names = Array.from(view.query("#command-menu").children, button => button.dataset.command);
-  assert.deepEqual(names, ["image", "carousel", "file", "pdf", "entry", "footnote"]);
-  for (const name of ["heading", "bold", "italic", "list", "numbered", "quote", "library", "video", "divider"]) {
+  assert.deepEqual(names, ["image", "audio", "quote", "code", "video", "carousel", "file", "pdf", "entry", "footnote"]);
+  for (const name of ["heading", "bold", "italic", "list", "numbered", "library", "divider"]) {
     const removed = editorTools("/" + name, name.length + 1, name.length + 1);
     removed.body.dispatchEvent(new Event("input"));
     assert.equal(removed.query("#command-menu").hidden, true);
@@ -170,7 +169,7 @@ test("the slash menu closes on outside clicks and keeps polls in Publish setting
   }
 });
 
-test("toolbar honors the body limit, passes selected link text, and opens the file picker", () => {
+test("toolbar honors the body limit, passes selected link text, and opens the insertion menu", () => {
   const view = editorTools("A link");
   view.format("link");
   assert.equal(view.query("#insert-dialog").open, true);
@@ -184,8 +183,9 @@ test("toolbar honors the body limit, passes selected link text, and opens the fi
   let picked = false;
   menu.query("#entry-file").click = () => { picked = true; };
   menu.query(".format-tools").dispatchEvent({ type: "click", target: { closest: () => ({ id: "more-formats" }) } });
-  assert.equal(menu.query("#command-menu").hidden, true);
-  assert.equal(picked, true);
+  assert.equal(menu.query("#command-menu").hidden, false);
+  assert.equal(picked, false);
+  assert.ok(menu.query("#command-menu").children.some(button => button.dataset.command === "audio"));
   menu.query("#preview-mode").dispatchEvent(new Event("click"));
   assert.equal(menu.query("#write-panel").hidden, true);
   assert.equal(menu.query(".format-tools").hidden, false);

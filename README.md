@@ -171,3 +171,40 @@ deletes requests submitted from the reserved `example.com` test domain.
 Browser-only development previews contain no sample articles.
 
 Original journal material and project code are reserved by their respective rights holders. Third-party files retain their accompanying licenses.
+
+### Editor and media fixes (December 2026)
+
+Run [`supabase/editor-media-security.sql`](supabase/editor-media-security.sql)
+manually in the Supabase SQL Editor after the existing upgrades, including
+`require-desk-mfa.sql`, `expand-note-editor.sql`, and `reader-polls.sql`, then
+publish the updated site and Writing Desk together. The migration adds upload
+timestamps and indexes, requires an MFA-verified admin for editor writes, and
+allows published Notes to reference audio/files while keeping draft files
+private. It is safe to rerun. The site owner reports applying this migration to the live project.
+Existing images without historical timestamps cannot be put into an exact upload
+order; the earliest known photo date is used where available. New uploads sort
+newest first in both Media and the image picker.
+
+In entries and Notes, use **Ctrl+F** (or **Cmd+F**) for Find and **Ctrl+H**
+(or **Cmd+H**) for Find/Replace. Selected text fills Find automatically.
+Search is literal, supports multiple lines, and offers case matching, previous/
+next, Replace, and Replace all. **+** opens insertion choices for photos, audio,
+files, book quotes, code, and other blocks. Images, videos, and audio use compact
+rows with an explicit **Preview** button in the editor. Drag media rows or use
+their arrow buttons to move them; Note photo/reference attachments can be reordered
+within their groups. The fullscreen button expands the editor; **Esc** exits.
+Long entry titles collapse to one line; click the title or pencil to see/edit it.
+
+The first multiline paste into an empty, untitled article moves its first line
+to Title and keeps the remaining rich text in the body. Image uploads ask for a
+name and optional alt text; blank alt text uses the image name. Audio uploads
+support MP3, M4A/AAC, WAV, Ogg/Opus, and FLAC up to the existing 25 MB file limit;
+playback support depends on the reader's browser. Code blocks and book quotes
+work in Notes as well as articles. Reader prompts and polls now appear in entry
+details; the initial published HTML also includes their questions.
+
+The Featured Photo waits behind a skeleton until the current server selection
+and image are ready. Public image data is saved in a bounded browser cache and
+localStorage when available. Reloads (including Ctrl+Shift+R) bypass the saved
+image and check the server; ordinary visits may reuse the matching image for up
+to a day. Private admin data and review media never enter this image cache.

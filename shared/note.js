@@ -1,6 +1,6 @@
 import { pageHref } from "./page-url.js";
 import { escape, mediaId } from "./text.js";
-import { renderNoteText } from "./rich.js";
+import { hasMarkdownFormatting, renderNoteBlocks, renderNoteText } from "./rich.js";
 import { carouselLine, carouselMarkup, carouselSlot, photoGallery, photoSlot } from "./carousel.js";
 
 const separator = "\n\n<!-- common-hours-note-extras -->\n";
@@ -48,7 +48,9 @@ export function noteExtras(body, picture = photoSlot, carousel = false) {
 }
 
 export function noteText(text) {
-  return text ? '<p class="note-text">' + renderNoteText(text) + '</p>' : "";
+  if (!text) return "";
+  return hasMarkdownFormatting(text) && /^(?:> |```|~~~|#{1,6} |::audio |::video |[-*+] |\d+\. )/m.test(text) ?
+    '<div class="note-text">' + renderNoteBlocks(text) + '</div>' : '<p class="note-text">' + renderNoteText(text) + '</p>';
 }
 
 export function noteBody(body, picture, carousel = false) {

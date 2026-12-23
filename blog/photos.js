@@ -22,11 +22,25 @@ async function optional(task) {
 async function getImage(get, photo, options) {
   if (photo.id === cover.id) return { src: "cover.jpg", width: 1200, height: 800 };
   const snapshot = featuredSnapshot();
-  if (snapshot?.first?.id === photo.id && snapshot.first.media_id === photo.media_id &&
+  if (!globalThis.navigator?.onLine && snapshot?.first?.id === photo.id && snapshot.first.media_id === photo.media_id &&
       typeof snapshot.version === "string" && /^[0-9a-f]{16}$/.test(snapshot.version)) {
     return { src: "featured.webp?v=" + encodeURIComponent(snapshot.version), width: snapshot.width, height: snapshot.height };
   }
-  const record = await publicData("image:" + photo.media_id, () => readMediaImage(get, photo.media_id, options), 0);
+  const key = "common-hours:featured-image:" + photo.media_id;
+  const reloading = globalThis.performance?.getEntriesByType?.("navigation")[0]?.type === "reload";
+  let record;
+  if (!reloading) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (saved && Date.now() - saved.at < 86400000 && imageSource(saved.image)) record = saved.image;
+    } catch { /* Browser storage is optional. */ }
+  }
+  record ||= await publicData("image:" + photo.media_id, () => readMediaImage(get, photo.media_id, options), reloading ? 0 : 86400000, { fallback: globalThis.navigator?.onLine === false });
+  try {
+    const keys = Object.keys(localStorage).filter(name => name.startsWith("common-hours:featured-image:") && name !== key);
+    for (const old of keys.slice(0, Math.max(0, keys.length - 1))) localStorage.removeItem(old);
+    if (imageSource(record)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), image: record }));
+  } catch { /* A full cache must not prevent the image from displaying. */ }
   const src = imageSource(record);
   if (!src) throw new Error("Photo unavailable.");
   return { src, width: record.width, height: record.height, alt: record.alt };
@@ -64,6 +78,9 @@ export async function startSlideshow(get, demo) {
     caption.setAttribute("aria-busy", "true");
   }
   status.hidden = true;
+  figure.hidden = false;
+  figure.setAttribute("data-live-pending", "");
+  figure.setAttribute("aria-busy", "true");
 
   function photoFailure(message, retry) {
     figure.removeAttribute("aria-busy");
@@ -140,6 +157,7 @@ export async function startSlideshow(get, demo) {
     picture.height = data.height;
     if (data.src !== picture.getAttribute("src")) picture.src = data.src;
     figure.hidden = false;
+    figure.removeAttribute("data-live-pending");
     figure.removeAttribute("aria-busy");
     caption.removeAttribute("aria-busy");
     caption.textContent = photoTitle(photo.title);

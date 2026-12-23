@@ -10,7 +10,16 @@ function savedVoter() {
 export function mountReaderPoll(article, post) {
   article.querySelector(":scope > .reader-poll")?.remove();
   const poll = post?.poll;
-  if (!poll?.question || !Array.isArray(poll.options)) return;
+  article.querySelector(":scope > .reader-prompt")?.remove();
+  if (!poll?.question || !Array.isArray(poll.options) || poll.options.length < 2 || poll.options.length > 6) {
+    if (post?.reader_prompt) {
+      const prompt = document.createElement("p");
+      prompt.className = "reader-prompt";
+      prompt.textContent = post.reader_prompt;
+      article.append(prompt);
+    }
+    return;
+  }
   const section = document.createElement("section");
   section.className = "reader-poll";
   section.setAttribute("aria-label", "Reader poll");

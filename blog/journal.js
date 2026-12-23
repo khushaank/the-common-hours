@@ -5,6 +5,7 @@ import { publicData } from "./public-cache.js";
 import { archiveTitle, commentCards, grouped, publicationRevision, renderArchive, renderLatest, renderNoteDetail, renderNotes, renderPostNavigation, renderRecentNotes, renderSidebar, renderTopics } from "./archive.js";
 import { seriesDirectory, seriesEntries, seriesMembership, seriesNavigation } from "./series.js";
 import { startIntroduction, startEmpty } from "./reading-copy.js";
+import { mountReaderPoll } from "./reader-poll.js";
 import { articleTopics } from "./text.js";
 import { loadCarousels } from "./image-viewer.js";
 
@@ -216,6 +217,10 @@ async function renderPost(posts, index, firstBody) {
     else content.querySelector(".note-detail-layout").insertAdjacentHTML("afterend", previousNext);
     const { restoreArticleAnchors } = await import("./reading.js");
     restoreArticleAnchors(content.querySelector("#entry-body"));
+    const { enhanceAudio, enhanceVideos } = await import("./rich.js");
+    enhanceAudio(content.querySelector("#entry-body"), fetchAttachment);
+    enhanceVideos(content.querySelector("#entry-body"));
+    mountReaderPoll(content.querySelector(".article"), post);
     recordView("post", post.id);
     return;
   } else if (!retain) content.innerHTML = `<a class="back" href="./">← Back to the journal</a><article class="article">
@@ -232,10 +237,10 @@ async function renderPost(posts, index, firstBody) {
     if (existingNav) existingNav.outerHTML = previousNext;
     else content.querySelector(".comments").insertAdjacentHTML("beforebegin", previousNext);
   }
+  mountReaderPoll(content.querySelector(".article"), post);
   const discussion = content.querySelector(".comments");
   discussion.insertAdjacentHTML("beforeend", `
     <form id="comment-form" method="post"><h3>Leave a comment</h3>
-    ${post.reader_prompt && !post.poll ? `<p class="reader-prompt">${escape(post.reader_prompt)}</p>` : ""}
     <label>Display name <input name="display_name" autocomplete="name" required maxlength="60"></label>
     <label>Comment <textarea name="body" required maxlength="2000" rows="4"></textarea></label>
     <p class="status">${demo ? "Preview mode. Comments stay in this browser." : 'Approved comments are public. <a href="privacy">Privacy</a>'}</p>
@@ -243,8 +248,8 @@ async function renderPost(posts, index, firstBody) {
   discussion.hidden = false;
   const bodyElement = document.querySelector("#entry-body");
   if (retain) {
-    if (bodyElement.querySelector("[data-player], .video-poster")) {
-      void import("./rich.js").then(({ enhanceVideos }) => enhanceVideos(bodyElement)).catch(() => {});
+    if (bodyElement.querySelector("[data-player], .video-poster, [data-load-audio]")) {
+      void import("./rich.js").then(({ enhanceVideos, enhanceAudio }) => { enhanceVideos(bodyElement); enhanceAudio(bodyElement, fetchAttachment); }).catch(() => {});
     }
   } else if (renderer) {
     renderer.renderText(bodyElement, post.body, publicImage, { loadAttachment: fetchAttachment, preparePrint: true, enlargeImages: true });
@@ -433,6 +438,11 @@ async function load() {
   document.querySelector("#refresh-status")?.remove();
   try {
     await start();
+    if (view !== "review" && content.querySelector("[data-load-audio], [data-attachment]")) {
+      const { enhanceAudio, enhanceAttachments } = await import("./rich.js");
+      enhanceAudio(content, fetchAttachment);
+      enhanceAttachments(content, fetchAttachment);
+    }
     if (view !== "review") void loadCarousels(content.parentElement, publicCarousel, publicImage, publicCarouselCover).catch(() => {});
     if (!content.querySelector(":scope > .published-copy")) delete content.dataset.prerendered;
   } catch {

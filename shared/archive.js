@@ -1,6 +1,7 @@
 import { articleTopics, escape } from "./text.js";
 import { pageHref } from "./page-url.js";
 import { noteBody, noteExtras, noteImageSlot, noteText, readNote } from "./note.js";
+import { readerDiscussion } from "./reader-discussion.js";
 import { plainNoteText } from "./rich.js";
 
 export const archivePageSize = 15;
@@ -76,7 +77,7 @@ export function renderNoteDetail(post, dateLabel, picture) {
   return `<a class="back note-back" href="notes">← Back to Notes</a>
     <div class="note-detail-layout"><article class="article journal-note" data-publication="${publicationRevision([post], true)}">
       <p class="meta">${noteNumber(post)}<time datetime="${escape(post.published_on)}">${escape(dateLabel(post.published_on))}</time> <span class="byline">By Ellis Vale</span></p>
-      <h1>${escape(title)}</h1><div class="prose" id="entry-body">${noteBody(post.body, picture, true)}</div></article></div>`;
+      <h1>${escape(title)}</h1><div class="prose" id="entry-body">${noteBody(post.body, picture, true)}</div>${readerDiscussion(post)}</article></div>`;
 }
 
 export function renderPostNavigation(posts, post) {

@@ -106,7 +106,7 @@ test("a successful refresh keeps the published marker when the published DOM is 
   const source = await readFile(new URL("./blog/journal.js", import.meta.url), "utf8");
   const load = source.slice(source.indexOf("async function load()"), source.indexOf("\nif (isJournal"));
   for (const retained of [true, false]) {
-    const content = { dataset: { prerendered: "true" }, querySelector: () => retained, removeAttribute() {}, setAttribute(name, value) { this[name] = value; } };
+    const content = { dataset: { prerendered: "true" }, querySelector: selector => selector === ":scope > .published-copy" && retained, removeAttribute() {}, setAttribute(name, value) { this[name] = value; } };
     await runInNewContext(load + "\nload()", {
       content, location: { search: "" }, document: { querySelector: () => null }, start: async () => {},
       view: null, offline: () => false, loadCarousels: async () => {}, publicCarousel() {}, publicImage() {}, publicCarouselCover() {},

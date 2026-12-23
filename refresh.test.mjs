@@ -132,7 +132,7 @@ test("startup notices appear on script failure but stay hidden on a saved page",
   assert.equal(notice.hidden, true);
 });
 
-test("hero stays hidden during a delayed request, then shows the decoded photo directly", async () => {
+test("hero shows a skeleton during a delayed request, then shows the decoded photo directly", async () => {
   let resolve;
   const pending = new Promise(done => { resolve = done; });
   const view = carousel(path => {
@@ -141,7 +141,7 @@ test("hero stays hidden during a delayed request, then shows the decoded photo d
   });
   const loading = view.run();
   assert.equal(view.attributes.has("src"), false);
-  assert.equal(view.figure.hidden, true);
+  assert.equal(view.figure.hidden, false);
   assert.equal(view.caption.busy, true);
   resolve([{ id: "real", week: null, title: "Real photograph" }]);
   await loading;
@@ -162,7 +162,7 @@ test("cover is used only after a successful empty result, never a request error"
   });
   await failed.run();
   assert.equal(failed.attributes.has("src"), false);
-  assert.equal(failed.figure.hidden, true);
+  assert.equal(failed.figure.hidden, false);
   assert.match(failed.status.textContent, /Featured photos could not load/);
   assert.equal(failed.caption.busy, false);
   await failed.status.retry();
@@ -178,14 +178,14 @@ test("photo media is refreshed before display, and deleted media is not replaced
   let record = { src: "current.jpg", width: 800, height: 600 };
   let snapshot = { first: { id: "photo", media_id: "media" }, version: "not-a-content-hash", width: 800, height: 600 };
   const getImage = runInNewContext(source + "\ngetImage", {
-    cover: { id: "cover" }, document: { querySelector: () => ({ dataset: { value: JSON.stringify(snapshot) } }) },
-    publicData: async (key, fetch, age) => { assert.equal(age, 0); return fetch(); },
+    navigator: { onLine: true }, cover: { id: "cover" }, document: { querySelector: () => ({ dataset: { value: JSON.stringify(snapshot) } }) },
+    publicData: async (key, fetch, age) => { assert.equal(age, 86400000); return fetch(); },
     readMediaImage: async () => record, imageSource: image => image?.src,
   });
   const photo = { id: "photo", media_id: "media" };
   assert.equal((await getImage(null, photo)).src, "current.jpg");
   snapshot.version = "0123456789abcdef";
-  assert.equal((await getImage(null, photo)).src, "featured.webp?v=0123456789abcdef");
+  assert.equal((await getImage(null, photo)).src, "current.jpg");
   snapshot = null;
   record = undefined;
   await assert.rejects(getImage(null, photo), /Photo unavailable/);

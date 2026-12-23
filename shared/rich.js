@@ -45,6 +45,10 @@ md.renderer.rules.image = (tokens, index, options, env, self) => {
   if (env.note) return escape(alt);
   const id = assetId(token.attrGet("src") || "", "media:");
   const legacyCaption = env.editable && token.attrGet("title");
+  if (id && env.editable) return '<span class="media-slot editor-media" contenteditable="false" draggable="true" data-image="' + id +
+    '" data-alt="' + escape(alt) + '"' + (legacyCaption ? ' data-caption="' + escape(legacyCaption) + '"' : '') +
+    '><span aria-hidden="true">▧</span><span class="editor-media-name">' + escape(legacyCaption || alt || "Image") +
+    '</span><button type="button" data-media-preview>Preview</button></span>';
   return id ? '<span class="media-slot" aria-busy="true" data-image="' + id + '" data-alt="' + escape(alt) + '"' +
     (legacyCaption ? ' data-caption="' + escape(legacyCaption) + '"' : "") + '></span>' :
     escape(alt || "Image unavailable");
@@ -136,8 +140,12 @@ md.core.ruler.after("inline", "linked_video", state => {
   }
 });
 
-md.renderer.rules.video = (tokens, index) => {
+md.renderer.rules.video = (tokens, index, options, env = {}) => {
   const { src, href, label, title, poster } = tokens[index].meta;
+  if (env.editable) return '<div class="video editor-media" contenteditable="false" draggable="true"><span aria-hidden="true">' +
+    (linkIcon(href) || '▷') + '</span><a class="video-link editor-media-name" rel="noreferrer" href="' + escape(href) + '">' +
+    escape(title || label || "Video") + '</a><button type="button" data-media-preview>Preview</button>' +
+    (title ? '<span class="video-caption" hidden>' + escape(title) + '</span>' : '') + '</div>';
   const player = label
     ? '<button class="video-play" type="button" data-player="' + escape(src) + '" aria-label="Play ' + escape(title || label + ' video') + '">' +
       (poster && globalThis.navigator?.onLine ? '<img class="video-poster" src="' + escape(poster) + '" width="480" height="360" alt="" draggable="false" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') +
@@ -148,10 +156,71 @@ md.renderer.rules.video = (tokens, index) => {
     '">Watch ' + (label ? "on " + label : "video") + ' ↗</a></div>';
 };
 
+md.block.ruler.before("paragraph", "audio", (state, line, endLine, silent) => {
+  if (state.sCount[line] - state.blkIndent >= 4) return false;
+  const text = state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]).trim();
+  if (!text.startsWith("::audio ")) return false;
+  const [inline] = md.parseInline(text.slice(8), {});
+  const children = inline.children;
+  if (children?.[0]?.type !== "link_open" || children.at(-1)?.type !== "link_close") return false;
+  const href = children[0].attrGet("href") || "";
+  if (!assetId(href, "attachment:")) {
+    try { const url = new URL(href); if (url.protocol !== "https:" || url.username || url.password) return false; }
+    catch { return false; }
+  }
+  if (!silent) {
+    state.push("audio", "", 0).meta = { href, title: md.renderer.renderInlineAsText(children.slice(1, -1), md.options, {}), markdown: text };
+    state.line = line + 1;
+  }
+  return true;
+}, { alt: ["paragraph", "blockquote", "list"] });
+
+md.renderer.rules.audio = (tokens, index, options, env = {}) => {
+  const { href, title, markdown } = tokens[index].meta;
+  const id = assetId(href, "attachment:");
+  const player = env.editable ? '<button type="button" data-media-preview>Preview</button>' :
+    '<audio controls preload="none" aria-label="' + escape(title || "Audio") + '"' +
+    (id ? ' data-audio-attachment="' + id + '"' : ' src="' + escape(href) + '"') + '></audio>' +
+    (id ? '<button type="button" data-load-audio>Load audio</button><small role="status"></small>' : '');
+  return '<div class="audio-block' + (env.editable ? ' editor-media' : '') + '" data-editor-markdown="' + escape(markdown) +
+    '"' + (env.editable ? ' contenteditable="false" draggable="true"' : '') + '><span aria-hidden="true">♫</span><span class="editor-media-name">' +
+    escape(title || "Audio") + '</span>' + player + '</div>';
+};
+
+export function enhanceAudio(target, loadAttachment) {
+  for (const button of target.querySelectorAll("[data-load-audio]:not([data-audio-ready])")) {
+    button.dataset.audioReady = "";
+    button.addEventListener("click", async () => {
+      const player = button.parentElement.querySelector("audio");
+      const status = button.parentElement.querySelector("[role=status]");
+      button.disabled = true;
+      status.textContent = "Loading audio…";
+      try {
+        const filename = "attachment-" + player.dataset.audioAttachment + ".bin";
+        const local = document.querySelector("#public-pages")?.dataset.files.split(" ").includes(filename);
+        const data = local ? await fetch(filename).then(response => { if (!response.ok) throw new Error(); return response.blob(); }) : await loadAttachment(player.dataset.audioAttachment);
+        const title = player.getAttribute("aria-label");
+        const type = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", flac: "audio/flac" }[title.split(".").at(-1).toLowerCase()];
+        const url = URL.createObjectURL(type ? new Blob([data], { type }) : data);
+        player.src = url;
+        window.addEventListener("pagehide", () => URL.revokeObjectURL(url), { once: true });
+        button.remove();
+        status.textContent = "";
+        player.focus();
+        try { await player.play(); } catch { /* Native controls remain available. */ }
+      } catch { status.textContent = "Audio could not load. Try again."; button.disabled = false; }
+    });
+  }
+}
+
 export function mediaReferences(body) {
   if (!body.startsWith(markdownMarker)) return [];
   const references = [];
   for (const block of md.parse(body.slice(markdownMarker.length), {})) {
+    if (block.type === "audio") {
+      const id = assetId(block.meta.href, "attachment:");
+      if (id) references.push({ id, kind: "file", title: block.meta.title });
+    }
     if (block.type === "carousel") references.push({ id: block.meta, kind: "carousel" });
     const tokens = block.children || [];
     for (const [index, token] of tokens.entries()) {
@@ -174,12 +243,13 @@ export const renderMarkup = (body, environment) => md.render(body.startsWith(mar
 export function hasMarkdownFormatting(text) {
   return md.parse(text, {}).some(token =>
     (token.nesting === 1 && token.type !== "paragraph_open") ||
-    ["fence", "code_block", "hr", "video", "carousel"].includes(token.type) ||
+    ["fence", "code_block", "hr", "video", "audio", "carousel"].includes(token.type) ||
     token.children?.some(inline => inline.nesting === 1 && inline.info !== "auto" ||
       ["code_inline", "image", "footnote_ref"].includes(inline.type)));
 }
 
 export const renderNoteText = text => md.renderInline(text, { note: true });
+export const renderNoteBlocks = (text, editable = false) => md.render(text, { note: true, editable });
 
 export function plainNoteText(text) {
   const [line] = md.parseInline(text, {});
@@ -244,6 +314,7 @@ export function renderText(target, body, loadImage, { markdown = body.startsWith
     for (const item of target.querySelectorAll(".media-slot, .video, .footnote-ref, .footnotes")) item.contentEditable = "false";
   }
   enhanceVideos(target, editable);
+  if (!editable) enhanceAudio(target, loadAttachment);
   if (preview) {
     for (const link of target.querySelectorAll("a[href]:not([href^='#'])")) {
       if (link.getAttribute("href").startsWith("?post=")) link.setAttribute("href", "../" + link.getAttribute("href"));
@@ -260,7 +331,7 @@ export function renderText(target, body, loadImage, { markdown = body.startsWith
     if (!images.has(id)) images.set(id, Promise.resolve().then(() => loadImage(id)));
     void loadImageSlot(slot, () => images.get(id), enlargeImages);
   }
-  const slots = target.querySelectorAll("[data-image]");
+  const slots = editable ? [] : target.querySelectorAll("[data-image]");
   if (slots.length && typeof IntersectionObserver === "function") {
     const observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -282,6 +353,10 @@ export function renderText(target, body, loadImage, { markdown = body.startsWith
     }
   } else for (const slot of slots) reveal(slot);
 
+  enhanceAttachments(target, loadAttachment, { preview, editable });
+}
+
+export function enhanceAttachments(target, loadAttachment, { preview = false, editable = false } = {}) {
   for (const link of target.querySelectorAll("[data-attachment]")) {
     if (editable) continue;
     const file = "attachment-" + link.dataset.attachment + ".bin";

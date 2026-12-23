@@ -101,6 +101,13 @@ export async function renderReview(content) {
     content.innerHTML = '<article class="article journal-note"><p class="meta">Private draft review</p><h1>Note</h1>' +
       noteBody(draft.body, undefined, true) +
       (draft.reader_prompt ? '<p class="reader-prompt">' + escape(draft.reader_prompt) + '</p>' : '') + '</article>';
+    const { enhanceAudio, enhanceVideos, enhanceAttachments } = await import("./rich.js");
+    const download = id => request("/functions/v1/review-attachment", {
+      method: "POST", body: { token, id }, download: true, timeout: 120000,
+    });
+    enhanceAudio(content, download);
+    enhanceAttachments(content, download);
+    enhanceVideos(content);
     await reviewCarousels(content);
     return;
   }

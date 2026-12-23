@@ -6,7 +6,7 @@ export const coverPhoto = (photos = [], coverId) => photos.find(photo => photo.i
 export function carouselSlot(id, editable = false, photos = [], picture) {
   const identity = photos.map(photo => photo.id).join(",");
   return '<div class="carousel-embed" data-carousel-id="' + id + '" data-photos="' + identity + '"' +
-    (editable ? ' contenteditable="false">Photo carousel' : '>' + photoGallery(photos, picture)) + '</div>';
+    (editable ? ' contenteditable="false" draggable="true">Photo carousel' : '>' + photoGallery(photos, picture)) + '</div>';
 }
 
 export const photoSlot = ({ id, alt }) =>

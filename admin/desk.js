@@ -3,7 +3,7 @@ import { allRows, fetchAttachment, journalToday, listAttachments, markdownMarker
 import { articleTopics, entryTags } from "./text.js";
 import { readNote, writeNote } from "./note.js";
 import { plainNoteText } from "./rich.js";
-import { entryExcerpt, isSupportedImage, setupEditorTools, uploadImage } from "./editor-tools.js";
+import { entryExcerpt, imageName, isSupportedImage, setupEditorTools, uploadImage } from "./editor-tools.js";
 import { setupPhotoTools } from "./photo-tools.js";
 import { setupShortcuts } from "./keyboard.js";
 import { pageHref } from "./page-url.js";
@@ -105,6 +105,7 @@ function editHeading(editing) {
   if (editing) { updateEditorTitle(); titleInput.focus(); }
 }
 editTitle.addEventListener("click", () => editHeading(true));
+titleHeading.addEventListener("click", () => editHeading(true));
 titleInput.addEventListener("blur", () => editHeading(false));
 titleInput.addEventListener("keydown", event => {
   if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
@@ -298,11 +299,12 @@ async function uploadFile(id, file) {
   return { id, kind: "file", title: filename, original: filename };
 }
 
-async function uploadMedia(file, alt) {
+async function uploadMedia(file, alt, name = imageName(file)) {
   if (!isSupportedImage(file)) return uploadFile(crypto.randomUUID(), file);
+  alt = alt?.trim() || file.name.slice(0, 200);
   const image = await uploadImage(api, file, alt);
   media?.invalidate();
-  const details = { title: alt, original: file.name.slice(0, 200), alt, description: "" };
+  const details = { title: name, original: file.name.slice(0, 200), alt, description: "" };
   await saveUploadDetails({ id: image.id, kind: "image" }, details);
   return { ...details, id: image.id, kind: "image" };
 }
@@ -945,6 +947,7 @@ function updateEditorTitle() {
   const title = isNote ? (vacantNoteNumber.value ? noteNumberLabel(vacantNoteNumber.value) : assignedNoteNumber.value) :
     titleInput.value.trim() || "Untitled";
   titleHeading.textContent = title;
+  titleHeading.title = title;
   const date = editor.elements.namedItem("published_on").value;
   const editorDate = document.querySelector("#editor-date");
   editorDate.dateTime = date;

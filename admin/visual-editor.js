@@ -1,5 +1,5 @@
 import Turndown from "./turndown.js";
-import { hasMarkdownFormatting, highlightColors, inkColors, loadImageSlot, renderMarkup, renderNoteText } from "./rich.js";
+import { hasMarkdownFormatting, highlightColors, inkColors, loadImageSlot, renderMarkup, renderNoteBlocks, renderNoteText } from "./rich.js";
 import { carouselMarkup } from "./carousel.js";
 import { linkIcon } from "./link-icons.js";
 
@@ -77,7 +77,8 @@ function imageMarkup(node) {
 
 export function visualMarkdown(target) {
   const copy = target.cloneNode(true);
-  copy.querySelectorAll(".service-link-icon").forEach(icon => icon.remove());
+  copy.querySelectorAll(".service-link-icon, .editor-media-controls").forEach(icon => icon.remove());
+  for (const block of copy.querySelectorAll("[data-editor-markdown]")) stored(block, "\n\n" + block.dataset.editorMarkdown + "\n\n");
   for (const carousel of copy.querySelectorAll("[data-carousel-id]")) stored(carousel, "\n\n" + carouselMarkup(carousel.dataset.carouselId) + "\n\n");
   for (const image of copy.querySelectorAll("[data-image]")) stored(image, imageMarkup(image));
   for (const video of copy.querySelectorAll(".video")) {
@@ -174,15 +175,42 @@ export function createVisualEditor(target, loadImage, isNote) {
       return;
     }
     const fragment = document.createElement("template");
-    fragment.innerHTML = isNote() ? renderNoteText(markdown) : renderMarkup(markdown, { docId: crypto.randomUUID(), editable: true });
+    fragment.innerHTML = isNote() ? renderNoteBlocks(markdown, true) : renderMarkup(markdown, { docId: crypto.randomUUID(), editable: true });
     for (const item of fragment.content.querySelectorAll(".media-slot, .video, .footnote-ref, .footnotes")) {
       item.contentEditable = "false";
     }
     const inline = markdown === markdown.trim() && fragment.content.firstElementChild?.tagName === "P" &&
       fragment.content.children.length === 1;
     restore(start);
-    document.execCommand("insertHTML", false, inline ? fragment.content.firstElementChild.innerHTML : fragment.innerHTML);
-    for (const image of target.querySelectorAll("[data-image][aria-busy]:empty")) void loadImageSlot(image, loadImage);
+    if (inline) {
+      document.execCommand("insertHTML", false, fragment.content.firstElementChild.innerHTML);
+      return;
+    }
+    const insertion = selection().getRangeAt(0);
+    insertion.deleteContents();
+    let block = insertion.startContainer.nodeType === Node.ELEMENT_NODE ? insertion.startContainer : insertion.startContainer.parentElement;
+    while (block.parentElement && block.parentElement !== target) block = block.parentElement;
+    const last = fragment.content.lastElementChild;
+    if (block !== target && target.contains(block)) {
+      const tailRange = insertion.cloneRange();
+      tailRange.setEndAfter(block);
+      const tail = tailRange.extractContents();
+      const after = block.nextSibling;
+      target.insertBefore(fragment.content, after);
+      target.insertBefore(tail, after);
+      if (!block.textContent.trim() && !block.querySelector(".editor-media, .media-slot")) block.remove();
+    } else insertion.insertNode(fragment.content);
+    const caret = document.createRange();
+    if (last?.nextElementSibling) { caret.selectNodeContents(last.nextElementSibling); caret.collapse(true); }
+    else {
+      const paragraph = document.createElement("p");
+      paragraph.append(document.createElement("br"));
+      last?.after(paragraph);
+      caret.selectNodeContents(paragraph); caret.collapse(true);
+    }
+    restore(caret);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+
   }
 
   return {

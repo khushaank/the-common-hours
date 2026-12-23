@@ -4,7 +4,7 @@ import { coverPhoto } from "./carousel.js";
 import { isSupportedImage, promptImageAlt } from "./editor-tools.js";
 import { confirmDelete } from "./confirm-delete.js";
 
-const types = { image: "Image", pdf: "PDF", document: "Document", file: "File", carousel: "Carousel" };
+const types = { image: "Image", pdf: "PDF", document: "Document", file: "File", audio: "Audio", carousel: "Carousel" };
 const pageSize = 18;
 const fileBadge = extension => {
   if (/^(pptx?|odp)$/.test(extension)) return ["PPT", "slides"];
@@ -190,7 +190,7 @@ export function setupMediaEditor(api, storage) {
     message.textContent = "";
     form.elements.namedItem("title").value = asset.title;
     form.elements.namedItem("alt").value = asset.alt || "";
-    form.elements.namedItem("alt").required = isImage;
+    form.elements.namedItem("alt").required = false;
     description.hidden = isImage;
     form.elements.namedItem("description").value = isImage ? "" : asset.description;
     document.querySelector("#media-alt-label").hidden = !isImage;
@@ -215,7 +215,7 @@ export function setupMediaEditor(api, storage) {
       title: fields.get("title").trim(), alt: fields.get("alt").trim(),
       description: selected.kind === "image" ? selected.description : fields.get("description").trim(),
     };
-    if (selected.kind === "image" && !record.alt) { message.textContent = "Enter alt text for this image."; return; }
+    if (selected.kind === "image" && !record.alt) record.alt = record.title || selected.original || "Image";
     save.disabled = close.disabled = remove.disabled = true;
     try {
       await storage.save(selected, record);

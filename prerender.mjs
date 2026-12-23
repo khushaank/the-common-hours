@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { readerDiscussion } from "./shared/reader-discussion.js";
 import { articleTopics, entryTags, escape, imageSource, markdownMarker, mediaId } from "./shared/text.js";
 import { mediaReferences, renderMarkup } from "./shared/rich.js";
 import { readNote } from "./shared/note.js";
@@ -52,7 +53,7 @@ export async function loadPublicSnapshot(config) {
   const base = "id,slug,title,tag,excerpt,published_on,body";
   const weekly = "id,week,media_id,title,alt,created_at";
   const [posts, weeks, months, comments] = await Promise.all([
-    rows("posts", [",series,series_order,start_here,is_note,note_number", ",series,series_order,start_here,is_note", ",series,series_order,start_here", ",is_note", ""].map(extra => base + extra), "&published=eq.true&order=published_on.desc,id.desc"),
+    rows("posts", [",series,series_order,start_here,is_note,note_number", ",series,series_order,start_here,is_note", ",series,series_order,start_here", ",is_note", ""].flatMap(extra => [base + extra + ",reader_prompt,poll", base + extra + ",reader_prompt", base + extra]), "&published=eq.true&order=published_on.desc,id.desc"),
     rows("weekly_photos", [weekly], "&order=week.desc,created_at.asc,id.asc", true),
     rows("photos", ["month,media_id,alt,caption"], "&order=month.desc", true),
     rows("comments", ["post_id,display_name,body"], "&approved=eq.true&order=created_at.asc,id.asc"),
@@ -66,9 +67,8 @@ export async function loadPublicSnapshot(config) {
     if (post.is_note) {
       for (const photo of readNote(post.body).photos) ids.add(photo.id);
       for (const id of readNote(post.body).carousels) carouselIds.add(id);
-      continue;
     }
-    for (const reference of mediaReferences(post.body)) {
+    for (const reference of mediaReferences(post.is_note ? markdownMarker + readNote(post.body).text : post.body)) {
       if (reference.kind === "image") ids.add(reference.id);
       else if (reference.kind === "file") downloads.add(reference.id);
       else if (reference.kind === "carousel") carouselIds.add(reference.id);
@@ -241,7 +241,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
         return `<a class="attachment" href="${attachments.get(id)}" download="${escape(attachmentNames.get(id) || "Attachment")}">${label}</a>`;
       })
       .replace(/href="\?post=([a-z0-9-]+)"/g, (_, slug) => `href="${publicFiles.has("entry-" + slug + ".html") ? pageHref({ post: slug }) : "./?post=" + slug}"`);
-    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} · By Ellis Vale</p><div class="prose" id="entry-body">${body}</div></article>${navigation}${renderPostNavigation(posts, post)}${commentsSection}`, post.excerpt, "article-page");
+    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} · By Ellis Vale</p><div class="prose" id="entry-body">${body}</div>${readerDiscussion(post)}</article>${navigation}${renderPostNavigation(posts, post)}${commentsSection}`, post.excerpt, "article-page");
   }
   for (const photo of photos) {
     const taken = photoDate(photo);

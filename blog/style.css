@@ -507,3 +507,16 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
   .article .footnotes { font-size: 9.5pt; }
   .article .media-slot[aria-busy="true"] { display: none; }
 }
+
+.featured-photo .slide { border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+@media (scripting: enabled) {
+  html:not([data-offline-copy]) #week-photo[data-live-pending] .slide > img { visibility: hidden; }
+  html:not([data-offline-copy]) #week-photo[data-live-pending] .slide { background: var(--line); animation: skeleton-pulse 1.4s ease-in-out infinite alternate; }
+  html:not([data-offline-copy]) #week-photo[data-live-pending] #photo-caption { visibility: hidden; }
+}
+.audio-block { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 20px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.audio-block audio { width: min(100%, 420px); }
+.audio-block .editor-media-name { overflow-wrap: anywhere; }
+.prose pre { overflow-x: auto; max-width: 100%; padding: 16px; background: var(--soft, #edeedf); border: 1px solid var(--line); }
+
+@media (prefers-reduced-motion: reduce) { #week-photo[data-live-pending] .slide { animation: none; } }
