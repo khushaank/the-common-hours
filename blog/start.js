@@ -54,7 +54,7 @@ setupShortcuts("Journal shortcuts", [
   ["Alt + J", "Go to the journal", activate("#journal-link")],
   ["Alt + N", "Go to Notes", activate("#notes-link")],
   ["Alt + O", "Open the current note", () => currentNoteLink()?.click(), () => Boolean(currentNoteLink())],
-  ["Alt + A", "Browse the archive", activate("#archive-link")],
+  ["Alt + A", "Browse the archive", () => { location.href = new URL("archive", location.href).href; }],
   ["Alt + T", "Back to top", activate(".back-to-top")],
   ["← / →", "Change photos while the carousel is focused"],
 ]);

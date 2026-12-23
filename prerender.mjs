@@ -192,6 +192,13 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
       .replace('<aside id="sidebar" aria-label="Journal index"></aside>', () =>
         `<aside id="sidebar" aria-label="Journal index">${file === "index.html" ? renderRecentNotes(posts, date, thumbnail, id => coverPhoto(carousels.get(id), carouselCovers.get(id))) : ""}${renderSidebar(months, file === "index.html" ? [] : topicCounts, values.month, values.tag)}</aside>`)
       .replace("<!-- featured-snapshot -->", file === "index.html" ? featured?.markup || "" : "");
+    if (file === "index.html") {
+      // Reserve the same number of entry rows while checking publication so a
+      // reload near the footer does not collapse the page and lose scroll position.
+      const count = Math.max(1, Math.min(5, posts.filter(post => !post.is_note).length));
+      const row = '<div class="skeleton-entry"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>';
+      html = html.replace(row, () => row.repeat(count));
+    }
     if (values.view === "start") {
       // The introduction is part of the site, not a database entry. Keep it
       // readable while the selected entries are checked against the server.

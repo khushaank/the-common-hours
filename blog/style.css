@@ -57,10 +57,6 @@ body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; back
 .reader-poll .status:not(:empty) { margin-top: 8px; }
 .poll-results ul { padding: 0; margin: 0; list-style: none; }
 .poll-results li { display: flex; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-group(root) { animation-duration: 120ms; }
-}
 body > main { flex: 1; position: relative; }
 a { color: inherit; text-decoration: none; -webkit-user-drag: none; }
 a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
@@ -531,7 +527,7 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 .reader-poll .poll-clear { margin-left: 8px; }
 @media (prefers-reduced-motion: reduce) { .poll-result-bar { transition: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .media-slot img, .photo-ready img, .featured-photo:not([data-live-pending]) .slide > img, .video-poster { animation: image-reveal 600ms ease both; }
+  .media-slot img, .photo-ready img, .video-poster { animation: image-reveal 600ms ease both; }
   @keyframes image-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 }
 .reader-poll .reader-prompt { margin-bottom: clamp(26px, 4vw, 40px); }
@@ -566,3 +562,14 @@ html[data-route*="view=archive"] .skeleton-sidebar { display: grid; gap: 22px; a
 .start-skeleton .skeleton-entry { border: 0; }
 .archive-sections { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 @media (max-width: 760px) { html[data-route*="view=archive"] .skeleton-sidebar { display: none; } }
+
+/* Reserve the featured area before the live photo request starts. */
+@media (scripting: enabled) {
+  .home-page #week-photo[hidden] { display: block; }
+  .home-page:has(#week-photo[hidden]) .layout { margin-top: 0; }
+  .home-page .content-skeleton .skeleton-bar,
+  .home-page #week-photo[data-live-pending] .slide,
+  .home-page #photo-caption[aria-busy="true"]::before { animation: none; }
+}
+.home-page .skeleton-main > .skeleton-entry { min-height: 112px; padding: 19px 0 20px; border-top: 0; }
+.home-page .skeleton-main > .skeleton-entry:nth-of-type(2) { border-top: 1px solid var(--line); }
