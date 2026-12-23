@@ -192,6 +192,13 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
       .replace('<aside id="sidebar" aria-label="Journal index"></aside>', () =>
         `<aside id="sidebar" aria-label="Journal index">${file === "index.html" ? renderRecentNotes(posts, date, thumbnail, id => coverPhoto(carousels.get(id), carouselCovers.get(id))) : ""}${renderSidebar(months, file === "index.html" ? [] : topicCounts, values.month, values.tag)}</aside>`)
       .replace("<!-- featured-snapshot -->", file === "index.html" ? featured?.markup || "" : "");
+    if (values.view === "start") {
+      // The introduction is part of the site, not a database entry. Keep it
+      // readable while the selected entries are checked against the server.
+      const intro = '<div class="skeleton-main start-skeleton"><div class="section-head"><h1>Start here</h1></div>' +
+        startIntroduction + '<div class="skeleton-entry" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>';
+      html = html.replace(/<div class="skeleton-main" aria-hidden="true">[\s\S]*?(?=<div class="skeleton-sidebar")/, () => intro + '\n      ');
+    }
     if (!["privacy", "terms"].includes(values.view)) {
       const active = classes.includes("note-page") || values.view === "notes" ? "notes" : ["archive", "series", "topics"].includes(values.view) ? "archive" : values.view === "start" ? "start" : "journal";
       html = html.replace(`id="${active}-link"`, `$& aria-current="page"`);
