@@ -18,7 +18,9 @@ test("prebuilt pages include a loading skeleton alongside the readable snapshot"
   assert.doesNotMatch(home, /id="script-notice"/);
   assert.match(home, /id="site-notice"[^>]*hidden/);
   assert.match(home, /<noscript><dialog[^>]+open[^>]+JavaScript unavailable/);
-  assert.match(home, /class="content-skeleton" role="status"[\s\S]+class="skeleton-main"[\s\S]+class="skeleton-sidebar"/);
+  assert.match(home, /class="content-skeleton"[\s\S]+role="status"[\s\S]+class="skeleton-main"[\s\S]+class="skeleton-sidebar"/);
+  assert.match(home, /class="home-loading-main"[\s\S]+Latest entries[\s\S]+Browse all articles/);
+  assert.match(home, /class="home-loading-sidebar"[\s\S]+Recent notes[\s\S]+View all notes[\s\S]+Blog archive/);
 });
 
 test("the featured photo and footer navigation are available in the initial homepage HTML", () => {

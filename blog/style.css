@@ -99,6 +99,10 @@ html:not(.home-page) .featured-photo { display: none; }
 #content[aria-busy="false"] > .loading,
 #content:not([data-refresh-pending]):has(> .published-copy) > .loading { display: none; }
 .content-skeleton { display: none; }
+.home-loading-main, .home-loading-sidebar { display: none; }
+.home-page .content-skeleton > :is(.skeleton-main, .skeleton-sidebar) { display: none; }
+.home-page .home-loading-main, .home-page .home-loading-sidebar { display: block; }
+.home-loading-archive { display: block; width: 62%; }
 @media (scripting: enabled) {
   html:not([data-offline-copy]) .layout:has(#content:is([data-check-publication], [data-refresh-pending], [aria-busy="true"]:not(:has(> .published-copy)))) > :is(#content, #sidebar) { display: none; }
   html:not([data-offline-copy]) .layout:has(#content:is([data-check-publication], [data-refresh-pending], [aria-busy="true"]:not(:has(> .published-copy)))) > .content-skeleton {
@@ -528,7 +532,13 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 @media (prefers-reduced-motion: reduce) { .poll-result-bar { transition: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .media-slot img, .photo-ready img, .video-poster { animation: image-reveal 600ms ease both; }
+  .home-page #week-photo:not([data-live-pending]) .slide img { animation: featured-reveal 1s linear both; }
   @keyframes image-reveal { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes featured-reveal {
+    0% { clip-path: inset(0 0 100% 0); }
+    20%, 30% { clip-path: inset(0 0 80% 0); }
+    100% { clip-path: inset(0); }
+  }
 }
 .reader-poll .reader-prompt { margin-bottom: clamp(26px, 4vw, 40px); }
 /* Each placeholder follows the proportions of the page it precedes. */
@@ -565,7 +575,7 @@ html[data-route*="view=archive"] .skeleton-sidebar { display: grid; gap: 22px; a
 
 /* Reserve the featured area before the live photo request starts. */
 @media (scripting: enabled) {
-  .home-page #week-photo[hidden] { display: block; }
+  .home-page #week-photo[hidden] { display: block !important; }
   .home-page:has(#week-photo[hidden]) .layout { margin-top: 0; }
   .home-page .content-skeleton .skeleton-bar,
   .home-page #week-photo[data-live-pending] .slide,
