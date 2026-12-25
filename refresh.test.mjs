@@ -128,6 +128,17 @@ test("tapping the featured photo reveals the next arrow without changing the pho
   assert.equal(view.caption.textContent, "First");
 });
 
+test("the featured photo label can be toggled even when there is only one photo", async () => {
+  const view = carousel(async () => [{ id: "first", title: "First" }]);
+  await view.run();
+  const click = { pointerId: 1, pointerType: "mouse", clientX: 40, clientY: 80 };
+  view.slide.dispatch("pointerdown", { ...click, button: 0, isPrimary: true, target: { closest: () => null } });
+  view.slide.dispatch("pointerup", click);
+  assert.equal(view.slide.hasAttribute("data-controls-open"), true);
+  view.slide.dispatch("keydown", { key: "Enter", target: view.slide, preventDefault() {} });
+  assert.equal(view.slide.hasAttribute("data-controls-open"), false);
+});
+
 test("startup notices appear on script failure but stay hidden on a saved page", async () => {
   const code = await readFile(new URL("./blog/boot.js", import.meta.url), "utf8");
   const handlers = new Map();

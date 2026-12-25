@@ -389,6 +389,7 @@ async function start() {
   }
   if (unchanged && !slug) {
     if (isJournal) {
+      setupCompactTags();
       saveLatestForOffline(posts);
       recordView("journal");
     } else if (view === "archive") recordView("archive");
@@ -434,7 +435,57 @@ async function start() {
     recordView("journal");
   }
   if (!unchanged) sidebar.innerHTML = (isJournal ? renderRecentNotes(posts, dateLabel) : "") + renderSidebar(months, isJournal ? [] : topics, month, tag);
+  if (isJournal) setupCompactTags();
   if (slug && !document.documentElement.classList.contains("note-page")) setupArticleControls();
+}
+
+function setupCompactTags() {
+  for (const row of content.querySelectorAll("[data-compact-tags]:not([data-tags-ready])")) {
+    const tags = [...row.querySelectorAll(":scope > .tag")];
+    if (!tags.length) continue;
+    row.dataset.tagsReady = "";
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "tag-overflow";
+    more.hidden = true;
+    row.append(more);
+    let expanded = false;
+    const fit = () => {
+      if (!row.isConnected || expanded || !row.clientWidth) return;
+      row.classList.add("tags-compact");
+      tags.forEach(tag => { tag.hidden = false; });
+      more.hidden = true;
+      if (row.scrollWidth <= row.clientWidth) return;
+      tags.forEach(tag => { tag.hidden = true; });
+      more.hidden = false;
+      for (let index = 0; index < tags.length; index++) {
+        more.textContent = "+" + (tags.length - index);
+        tags[index].hidden = false;
+        if (index === tags.length - 1) more.hidden = true;
+        if (row.scrollWidth > row.clientWidth) {
+          tags[index].hidden = true;
+          more.hidden = false;
+          more.textContent = "+" + (tags.length - index);
+          break;
+        }
+      }
+      if (!more.hidden) more.setAttribute("aria-label", "Show " + more.textContent.slice(1) + " more topics");
+    };
+    more.addEventListener("click", () => {
+      expanded = true;
+      const firstHidden = tags.find(tag => tag.hidden);
+      row.classList.remove("tags-compact");
+      tags.forEach(tag => { tag.hidden = false; });
+      more.remove();
+      firstHidden?.focus();
+    });
+    fit();
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(() => { if (!row.isConnected) observer.disconnect(); else fit(); });
+      observer.observe(row);
+    } else window.addEventListener("resize", fit, { passive: true });
+    document.fonts?.ready.then(fit);
+  }
 }
 
 function setupArticleControls() {

@@ -97,10 +97,8 @@ export async function startSlideshow(get, demo) {
     return;
   }
   if (!photos.length) photos.push(cover);
-  if (photos.length > 1) {
-    slide.tabIndex = 0;
-    slide.setAttribute("aria-label", "Photo carousel. Use Left and Right arrow keys to change photos.");
-  }
+  slide.tabIndex = 0;
+  slide.setAttribute("aria-label", photos.length > 1 ? "Featured photo. Press Enter to show its label; use Left and Right arrow keys to change photos." : "Featured photo. Press Enter to show its label.");
   nextButton.hidden = figure.hidden || photos.length < 2;
 
   function schedule() {
@@ -169,13 +167,19 @@ export async function startSlideshow(get, demo) {
 
   nextButton.addEventListener("click", () => void show(requestedIndex + 1));
   slide.addEventListener("keydown", event => {
+    if ((event.key === "Enter" || event.key === " ") && event.target === slide) {
+      event.preventDefault();
+      slide.toggleAttribute("data-controls-open");
+      schedule();
+      return;
+    }
     if (photos.length < 2 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     event.preventDefault();
     void show(requestedIndex + (event.key === "ArrowRight" ? 1 : -1));
   });
   let drag;
   slide.addEventListener("pointerdown", event => {
-    if (photos.length < 2 || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
+    if (!event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     slide.setPointerCapture(event.pointerId);
   });
@@ -183,9 +187,8 @@ export async function startSlideshow(get, demo) {
     if (!drag || event.pointerId !== drag.id) return;
     const x = event.clientX - drag.x, y = event.clientY - drag.y;
     drag = undefined;
-    if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.3) void show(requestedIndex + (x < 0 ? 1 : -1));
-    else if (Math.abs(x) < 12 && Math.abs(y) < 12 &&
-        (event.pointerType !== "mouse" || matchMedia("(max-width: 760px)").matches)) {
+    if (photos.length > 1 && Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.3) void show(requestedIndex + (x < 0 ? 1 : -1));
+    else if (Math.abs(x) < 12 && Math.abs(y) < 12) {
       slide.toggleAttribute("data-controls-open");
       schedule();
     }

@@ -106,7 +106,7 @@ export function renderRecentNotes(posts, dateLabel, thumbnail = noteImageSlot, c
 export function renderLatest(posts, dateLabel, limit) {
   const entries = posts.filter(post => !post.is_note).slice(0, limit);
   return `<div class="section-head"><h1>Latest entries</h1></div>${entries.map(post => `<article class="entry">
-    <p class="meta"><time datetime="${escape(post.published_on)}">${escape(dateLabel(post.published_on))}</time>
+    <p class="meta" data-compact-tags><time datetime="${escape(post.published_on)}">${escape(dateLabel(post.published_on))}</time>
       ${articleTopics(post).map(tag => `<a class="tag" href="${href({ tag })}">${escape(tag)}</a>`).join("")}</p>
     <h2 class="entry-title"><a href="${escape(pageHref({ post: post.slug }))}">${escape(post.title)}</a></h2>
     <p>${escape(post.excerpt)}</p></article>`).join("") || '<p>No entries here yet.</p>'}
