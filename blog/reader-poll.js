@@ -29,13 +29,14 @@ export function mountReaderPoll(article, post) {
   section.innerHTML = prompt + '<form method="post"><fieldset><legend>' + escape(pollHeading(poll.question)) + '</legend>' +
     poll.options.map((option, index) => '<label><input type="radio" name="choice" value="' + (index + 1) +
       '" required><span>' + escape(option) + '</span></label>').join("") +
-    '</fieldset><button type="submit">Vote</button><button class="poll-clear" type="button">Clear selection</button></form><p class="status" role="status"></p>';
+    '</fieldset><button type="submit">Vote</button></form><p class="status" role="status"></p>';
   article.append(section);
 
   const form = section.querySelector("form");
   const status = section.querySelector("[role=status]");
   const submit = form.querySelector("button");
   const voteKey = voterKey + ":" + post.id;
+  let revision = 0;
   const read = (id, choice) => request("/rest/v1/rpc/qmargin_b74_reader_poll", {
     method: "POST", body: { p_post: post.id, p_poll: poll, p_voter: id, p_choice: choice },
   });
@@ -51,7 +52,25 @@ export function mountReaderPoll(article, post) {
         return '<li><div class="poll-result-heading"><span>' + escape(option) +
           (result.choice === index + 1 ? ' <small>· Your vote</small>' : '') + '</span></div>' +
           '<div class="poll-result-track" aria-hidden="true"><span class="poll-result-bar" data-share="' + (total ? count / total : 0) + '"></span></div></li>';
-      }).join("") + '</ul>';
+      }).join("") + '</ul><button class="poll-clear" type="button">Clear selection</button>';
+    const clear = results.querySelector(".poll-clear");
+    clear.addEventListener("click", async () => {
+      clear.disabled = true;
+      const clearing = ++revision;
+      status.textContent = "Clearing your vote…";
+      try {
+        const id = voter || savedVoter();
+        const result = id && await read(id, 0);
+        if (!result || result.choice !== null) throw new Error("Unable to clear vote");
+        if (clearing !== revision || !results.isConnected) return;
+        try { localStorage.removeItem(voteKey); } catch { /* Storage is optional. */ }
+        form.reset();
+        results.replaceWith(form);
+        status.textContent = "Selection cleared. Choose an option to vote.";
+        form.querySelector('input[name="choice"]')?.focus();
+      } catch { status.textContent = "Your vote could not be cleared. Try again."; }
+      finally { clear.disabled = false; }
+    });
     const current = section.querySelector("form, .poll-results");
     if (!current) return;
     const restoreFocus = current.contains(document.activeElement);
@@ -65,7 +84,6 @@ export function mountReaderPoll(article, post) {
     }
   }
 
-  form.querySelector(".poll-clear").addEventListener("click", () => { form.reset(); status.textContent = "Selection cleared."; });
   const previous = voter || savedVoter();
   try {
     const saved = localStorage.getItem(voteKey);
@@ -77,7 +95,9 @@ export function mountReaderPoll(article, post) {
       } catch { localStorage.removeItem(voteKey); }
     }
     if (previous && saved) {
+      const checking = revision;
       void read(previous, null).then(result => {
+        if (checking !== revision) return;
         if (result) showTally(result);
         else localStorage.removeItem(voteKey);
       }).catch(() => {});
@@ -88,6 +108,7 @@ export function mountReaderPoll(article, post) {
     if (submit.disabled) return;
     const selection = new FormData(form).get("choice");
     if (!selection) return;
+    ++revision;
     submit.disabled = true;
     status.textContent = "Saving your vote…";
     try {

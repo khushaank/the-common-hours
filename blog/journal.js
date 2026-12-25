@@ -459,17 +459,17 @@ function setupCompactTags() {
       tags.forEach(tag => { tag.hidden = true; });
       more.hidden = false;
       for (let index = 0; index < tags.length; index++) {
-        more.textContent = "+" + (tags.length - index);
+        more.textContent = "…";
         tags[index].hidden = false;
         if (index === tags.length - 1) more.hidden = true;
         if (row.scrollWidth > row.clientWidth) {
           tags[index].hidden = true;
           more.hidden = false;
-          more.textContent = "+" + (tags.length - index);
+          more.dataset.remaining = String(tags.length - index);
           break;
         }
       }
-      if (!more.hidden) more.setAttribute("aria-label", "Show " + more.textContent.slice(1) + " more topics");
+      if (!more.hidden) more.setAttribute("aria-label", "Show " + more.dataset.remaining + " more topics");
     };
     more.addEventListener("click", () => {
       expanded = true;
@@ -481,7 +481,16 @@ function setupCompactTags() {
     });
     fit();
     if ("ResizeObserver" in window) {
-      const observer = new ResizeObserver(() => { if (!row.isConnected) observer.disconnect(); else fit(); });
+      let width = -1;
+      let pending = 0;
+      const observer = new ResizeObserver(entries => {
+        if (!row.isConnected) { observer.disconnect(); cancelAnimationFrame(pending); return; }
+        const next = entries[0].contentRect.width;
+        if (next === width) return;
+        width = next;
+        cancelAnimationFrame(pending);
+        pending = requestAnimationFrame(fit);
+      });
       observer.observe(row);
     } else window.addEventListener("resize", fit, { passive: true });
     document.fonts?.ready.then(fit);
@@ -490,6 +499,31 @@ function setupCompactTags() {
 
 function setupArticleControls() {
   const root = document.documentElement;
+  if (!document.querySelector(".reading-progress")) {
+    const progress = document.createElement("div");
+    progress.className = "reading-progress";
+    progress.setAttribute("role", "progressbar");
+    progress.setAttribute("aria-label", "Article reading progress");
+    progress.setAttribute("aria-valuemin", "0");
+    progress.setAttribute("aria-valuemax", "100");
+    const fill = document.createElement("span");
+    progress.append(fill);
+    document.body.append(progress);
+    let frame = 0;
+    const updateProgress = () => {
+      frame = 0;
+      const body = content.querySelector(".article #entry-body");
+      if (!body) return;
+      const end = body.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+      const value = end <= 0 ? 1 : Math.max(0, Math.min(1, window.scrollY / end));
+      fill.style.transform = "scaleX(" + value + ")";
+      progress.setAttribute("aria-valuenow", String(Math.round(value * 100)));
+    };
+    const scheduleProgress = () => { if (!frame) frame = requestAnimationFrame(updateProgress); };
+    window.addEventListener("scroll", scheduleProgress, { passive: true });
+    window.addEventListener("resize", scheduleProgress, { passive: true });
+    scheduleProgress();
+  }
   if (!sidebar.querySelector(".archive-toggle")) {
     const toggle = document.createElement("button");
     toggle.type = "button";
@@ -550,9 +584,10 @@ document.addEventListener("fullscreenchange", () => {
   if (!document.fullscreenElement && document.documentElement.classList.contains("focused-reading")) leaveFocusedReading();
 });
 
-if (document.documentElement.classList.contains("article-page")) {
+{
   let scrollTimer;
   let pointerNearEdge = false;
+  document.documentElement.classList.add("scrollbar-managed");
   const showScrollbar = () => {
     document.documentElement.classList.add("scrollbar-active");
     clearTimeout(scrollTimer);

@@ -147,6 +147,11 @@ Apply [the reader polls upgrade](supabase/reader-polls.sql) and then
 Poll questions and options are managed in **Publish settings**.
 Use the stats button beside a published entry to see traffic, comments, and votes.
 
+Before deploying the updated poll controls, apply
+[`supabase/allow-poll-vote-changes.sql`](supabase/allow-poll-vote-changes.sql)
+in the Supabase SQL Editor. Readers can then clear their recorded vote and choose
+again; the change does not remove other readers' votes.
+
 Apply [`supabase/upgrade-featured-photo.sql`](supabase/upgrade-featured-photo.sql)
 after the Notes and live review upgrades. It carries the current homepage photos
 over to the Featured Photo selection. In **Writing Desk → Photos**, upload or

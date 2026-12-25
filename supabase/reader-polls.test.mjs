@@ -40,6 +40,15 @@ test("readers see a tally after one vote per poll and cannot vote on an unpublis
     await db.exec("set role anon");
     assert.equal(await vote(voter, 1), null);
     assert.deepEqual(await vote(voter, 3, updated), { choice: 3, counts: [0, 0, 1] });
+    await db.exec("reset role");
+    await db.exec(await readFile(new URL("./allow-poll-vote-changes.sql", import.meta.url), "utf8"));
+    await db.exec("set role anon");
+    assert.equal(await vote(voter, 0, poll), null);
+    assert.deepEqual(await vote(voter, null, updated), { choice: 3, counts: [0, 0, 1] });
+    assert.deepEqual(await vote(secondVoter, 2, updated), { choice: 2, counts: [0, 1, 1] });
+    assert.deepEqual(await vote(voter, 0, updated), { choice: null, counts: [0, 1, 0] });
+    assert.equal(await vote(voter, null, updated), null);
+    assert.deepEqual(await vote(voter, 1, updated), { choice: 1, counts: [1, 1, 0] });
     await db.exec("reset role; update public.qmargin_b74_posts set published = false; set role anon");
     assert.equal(await vote(voter, null, updated), null);
   } finally {
