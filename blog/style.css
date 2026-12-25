@@ -121,6 +121,14 @@ html:not(.home-page) .featured-photo { display: none; }
 .skeleton-note > span { height: 44px; }
 .skeleton-note > div { display: grid; gap: 8px; }
 .skeleton-note > div > :first-child { width: 70%; }
+.home-loading-sidebar .skeleton-note { grid-template-columns: 56px minmax(0, 1fr); padding-block: 10px; }
+.home-loading-sidebar .skeleton-note > span { height: 56px; }
+.home-loading-sidebar .skeleton-note-text { display: grid; gap: 0; grid-template-rows: 26.4px 22.4px 22.4px; align-items: center; }
+.home-loading-sidebar .skeleton-note-text > :first-child { width: 100%; }
+.skeleton-note-meta { display: flex; gap: 9px; align-items: center; }
+.skeleton-note-meta > :first-child { width: 72px; }
+.skeleton-note-meta > :last-child { width: 96px; }
+.skeleton-note-text > :last-child { width: 75%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes skeleton-pulse { to { opacity: .54; } }
 .slide { touch-action: pan-y pinch-zoom; position: relative; background: var(--soft); border-radius: 5px; }
