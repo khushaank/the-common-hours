@@ -160,7 +160,7 @@ function recordView(page, post = null) {
 
 function metadata(post, byline = false) {
   return `<p class="meta"><time datetime="${escape(post.published_on)}">${dateLabel(post.published_on)}</time>
-    ${articleTopics(post).map(tag => `<a class="tag" href="${link({ view: "archive", tag })}">${escape(tag)}</a>`).join(" · ")}${byline ? '<span class="byline">By Ellis Vale</span>' : ""}</p>`;
+    ${articleTopics(post).map(tag => `<a class="tag" href="${link({ view: "archive", tag })}">${escape(tag)}</a>`).join("")}${byline ? '<span class="byline">By Ellis Vale</span>' : ""}</p>`;
 }
 
 function renderList(posts) {
@@ -454,7 +454,7 @@ function setupArticleControls() {
       toggle.setAttribute("aria-expanded", String(!closed));
       toggle.setAttribute("aria-label", closed ? "Show blog archive" : "Hide blog archive");
       toggle.title = closed ? "Show blog archive" : "Hide blog archive";
-      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M' + (closed ? '17 9l-2 3 2 3' : '17 9l2 3-2 3') + '"/></svg>';
+      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (closed ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>';
     };
     toggle.addEventListener("click", () => { root.classList.toggle("archive-collapsed"); update(); });
     update();

@@ -147,7 +147,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
     ...photos.map(photo => pageHref({ view: "photo", photo: photo.id }, { filename: true })),
     ...archivePages.map(values => pageHref(values, { filename: true })), ...attachments.values(),
   ]);
-  const tagLinks = post => articleTopics(post).map(tag => `<a class="tag" href="${href({ view: "archive", tag })}">${escape(tag)}</a>`).join(" · ");
+  const tagLinks = post => articleTopics(post).map(tag => `<a class="tag" href="${href({ view: "archive", tag })}">${escape(tag)}</a>`).join("");
   const cards = entries => entries.map(post => post.is_note ? noteCard(post, date, notePicture) : `<article class="entry"><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)}</p><h2 class="entry-title"><a href="${href({ post: post.slug })}">${escape(post.title)}</a></h2><p>${escape(post.excerpt)}</p></article>`).join("") || "<p>No entries here yet.</p>";
   const picture = (id, escapedAlt, eager = false) => {
     const image = images.get(id);
@@ -255,7 +255,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
         return `<a class="attachment" href="${attachments.get(id)}" download="${escape(attachmentNames.get(id) || "Attachment")}">${label}</a>`;
       })
       .replace(/href="\?post=([a-z0-9-]+)"/g, (_, slug) => `href="${publicFiles.has("entry-" + slug + ".html") ? pageHref({ post: slug }) : "./?post=" + slug}"`);
-    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} · By Ellis Vale</p><div class="prose" id="entry-body">${body}</div></article>${navigation}${renderPostNavigation(posts, post)}<div class="reader-discussion">${readerDiscussion(post)}</div>${commentsSection}`, post.excerpt, "article-page");
+    page({ post: post.slug }, post.title, `<a class="back" href="./">← Back to the journal</a><article class="article" data-publication="${postRevision}">${membership}<h1>${escape(post.title)}</h1><p class="meta"><time datetime="${escape(post.published_on)}">${date(post.published_on)}</time> ${tagLinks(post)} <span class="byline">By Ellis Vale</span></p><div class="prose" id="entry-body">${body}</div></article>${navigation}${renderPostNavigation(posts, post)}<div class="reader-discussion">${readerDiscussion(post)}</div>${commentsSection}`, post.excerpt, "article-page");
   }
   for (const photo of photos) {
     const taken = photoDate(photo);

@@ -484,13 +484,17 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 .back-to-top:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (max-width: 760px) {
-  .mast { min-height: 64px; flex-direction: column; align-items: stretch; padding-block: 13px 8px; gap: 4px; }
+  .mast { min-height: 64px; flex-direction: column; align-items: stretch; padding-block: 13px 8px; gap: 12px; }
   .brand { font-size: 29px; }
-  .mast nav { justify-content: space-between; gap: 0 clamp(3px, 1.5vw, 12px); font-size: 13px; }
+  .mast nav { justify-content: flex-start; column-gap: clamp(14px, 4vw, 24px); row-gap: 0; font-size: 13px; }
   .mast .search-icon { margin-inline-end: -5px; }
+  .mast .search-label { display: none; }
+  .article-page:not(.note-page) #sidebar:has(.archive-toggle), .article-page .reading-control { display: none !important; }
   .article-page .sidebar-topics { display: none; }
   .featured-photo { margin: 24px 0 22px; }
   .layout, .home-page .layout { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-bottom: 28px; }
+  .section-head h1, .section-head h2 { font-size: clamp(32px, 8vw, 42px); }
+  .home-page .entry-title { font-size: clamp(25px, 6.5vw, 30px); }
   html:not(.home-page) .layout, .home-page:has(.featured-photo[hidden]) .layout { margin-top: 36px; }
   .entry { padding: 17px 0; }
   .entry p:not(.meta) { margin-right: 8px; }
@@ -499,9 +503,9 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
 }
 @media (max-width: 350px) {
   .wrap { width: calc(100% - 28px); }
-  .mast { gap: 7px; }
+  .mast { gap: 10px; }
   .brand { font-size: 24px; }
-  .mast nav { justify-content: flex-start; column-gap: 9px; }
+  .mast nav { column-gap: 14px; }
   .mast .search-icon { margin-inline-end: 0; }
   .post-nav { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .post-nav a:last-child { text-align: start; }
