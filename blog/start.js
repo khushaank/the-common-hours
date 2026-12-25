@@ -9,11 +9,11 @@ watchUnexpectedErrors("Part of the journal ran into a problem. You can keep read
   () => document.documentElement.hasAttribute("data-interactive"));
 
 document.addEventListener("contextmenu", event => {
-  if (event.target.closest("img")) event.preventDefault();
+  if (event.target instanceof Element && event.target.closest("img")) event.preventDefault();
 });
 
 document.addEventListener("dragstart", event => {
-  if (event.target.closest("a, img")) event.preventDefault();
+  if (event.target instanceof Element && event.target.closest("a, img")) event.preventDefault();
 });
 
 const route = pageParams();

@@ -434,6 +434,87 @@ async function start() {
     recordView("journal");
   }
   if (!unchanged) sidebar.innerHTML = (isJournal ? renderRecentNotes(posts, dateLabel) : "") + renderSidebar(months, isJournal ? [] : topics, month, tag);
+  if (slug && !document.documentElement.classList.contains("note-page")) setupArticleControls();
+}
+
+function setupArticleControls() {
+  const root = document.documentElement;
+  if (!sidebar.querySelector(".archive-toggle")) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "archive-toggle";
+    toggle.setAttribute("aria-controls", "sidebar-archive-content");
+    const sections = document.createElement("div");
+    sections.id = "sidebar-archive-content";
+    sections.append(...sidebar.childNodes);
+    sidebar.append(toggle, sections);
+    const update = () => {
+      const closed = root.classList.contains("archive-collapsed");
+      sections.hidden = closed;
+      toggle.setAttribute("aria-expanded", String(!closed));
+      toggle.setAttribute("aria-label", closed ? "Show blog archive" : "Hide blog archive");
+      toggle.title = closed ? "Show blog archive" : "Hide blog archive";
+      toggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M' + (closed ? '17 9l-2 3 2 3' : '17 9l2 3-2 3') + '"/></svg>';
+    };
+    toggle.addEventListener("click", () => { root.classList.toggle("archive-collapsed"); update(); });
+    update();
+  }
+  const meta = content.querySelector(".article > .meta");
+  if (meta && !meta.querySelector(".reading-control")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "reading-control";
+    button.setAttribute("aria-label", "Enter focused reading");
+    button.title = "Enter focused reading";
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+    meta.append(button);
+    button.addEventListener("click", async () => {
+      if (root.classList.contains("focused-reading")) { leaveFocusedReading(); return; }
+      root.classList.add("focused-reading");
+      button.setAttribute("aria-label", "Exit focused reading");
+      button.title = "Exit focused reading";
+      const hint = document.createElement("div");
+      hint.className = "reading-hint";
+      hint.setAttribute("role", "status");
+      hint.textContent = "Press Esc to exit focused reading";
+      document.body.append(hint);
+      setTimeout(() => hint.remove(), 2000);
+      try { if (!document.fullscreenElement) await root.requestFullscreen(); } catch { /* The focused layout still works without fullscreen. */ }
+    });
+  }
+}
+
+function leaveFocusedReading() {
+  document.documentElement.classList.remove("focused-reading");
+  const button = content.querySelector(".reading-control");
+  if (button) { button.setAttribute("aria-label", "Enter focused reading"); button.title = "Enter focused reading"; }
+  document.querySelector(".reading-hint")?.remove();
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+}
+
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && document.documentElement.classList.contains("focused-reading")) leaveFocusedReading();
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && document.documentElement.classList.contains("focused-reading")) leaveFocusedReading();
+});
+
+if (document.documentElement.classList.contains("article-page")) {
+  let scrollTimer;
+  let pointerNearEdge = false;
+  const showScrollbar = () => {
+    document.documentElement.classList.add("scrollbar-active");
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => { if (!pointerNearEdge) document.documentElement.classList.remove("scrollbar-active"); }, 1200);
+  };
+  window.addEventListener("scroll", showScrollbar, { passive: true });
+  window.addEventListener("wheel", showScrollbar, { passive: true });
+  document.addEventListener("pointermove", event => {
+    if (event.pointerType !== "mouse") return;
+    const wasNearEdge = pointerNearEdge;
+    pointerNearEdge = event.clientX >= document.documentElement.clientWidth - 28;
+    if (pointerNearEdge || wasNearEdge) showScrollbar();
+  }, { passive: true });
 }
 
 async function load() {

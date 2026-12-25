@@ -99,6 +99,11 @@ html:not(.home-page) .featured-photo { display: none; }
 #content[aria-busy="false"] > .loading,
 #content:not([data-refresh-pending]):has(> .published-copy) > .loading { display: none; }
 .content-skeleton { display: none; }
+.skeleton-article-back { display: none; }
+.article-page:not(.note-page) .skeleton-article-back { display: inline-block; }
+@media (scripting: enabled) {
+  html.article-page:not([data-offline-copy]):has(#content:is([data-check-publication], [data-refresh-pending], [aria-busy="true"]:not(:has(> .published-copy)))) .site-footer { visibility: hidden; }
+}
 .home-loading-main, .home-loading-sidebar { display: none; }
 .home-page .content-skeleton > :is(.skeleton-main, .skeleton-sidebar) { display: none; }
 .home-page .home-loading-main, .home-page .home-loading-sidebar { display: block; }
@@ -341,6 +346,26 @@ aside:empty { display: none; }
 .side-list span { color: var(--muted); font: 12px var(--sans); font-variant-numeric: tabular-nums; }
 .side-section + .side-section { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .side-section .back { margin: 8px 0 0; }
+.article-page:not(.note-page) #sidebar:has(.archive-toggle) { display: flex; gap: 8px; padding-left: 12px; }
+.article-page:not(.note-page) #sidebar-archive-content { min-width: 0; flex: 1; }
+.archive-toggle, .reading-control { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--accent); cursor: pointer; font: 20px/1 var(--sans); }
+.archive-toggle:hover, .reading-control:hover { background: var(--soft); }
+.archive-toggle:focus-visible, .reading-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.reading-control, .archive-toggle) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (min-width: 761px) {
+  .article-page.archive-collapsed .layout { grid-template-columns: minmax(0, 1fr) 45px; }
+}
+.focused-reading .site-header, .focused-reading .site-footer, .focused-reading #sidebar { display: none !important; }
+.focused-reading body > main { width: min(820px, calc(100% - 40px)); }
+.focused-reading .layout { display: block; margin-top: 40px; }
+.focused-reading .article .prose { max-width: 100%; }
+.reading-hint { position: fixed; z-index: 100; top: 20px; left: 50%; transform: translateX(-50%); padding: 9px 16px; border-radius: 5px; background: #252821ed; color: white; font: 14px/1.4 var(--sans); text-align: center; }
+@media (pointer: fine) and (forced-colors: none) {
+  html.article-page { scrollbar-color: transparent transparent; }
+  html.article-page.scrollbar-active { scrollbar-color: #76856f transparent; }
+  html.article-page::-webkit-scrollbar-thumb { background-color: transparent; }
+  html.article-page.scrollbar-active::-webkit-scrollbar-thumb, html.article-page::-webkit-scrollbar-thumb:hover { background-color: #76856f; }
+}
 .recent-notes { list-style: none; padding: 0; margin: 0; }
 .recent-notes li + li { border-top: 1px solid var(--line); }
 .recent-notes a { display: flex; align-items: center; gap: 12px; padding-block: 10px; min-height: 44px; }
@@ -488,7 +513,7 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .2em; 
   .article-page:has(#content[aria-busy="true"]) .loading { position: static; width: auto; height: auto; clip-path: none; }
   body:has(.article) { display: block; min-height: 0; background: white; color: #171717; }
   body:has(.article) :is(.site-header, .site-footer, #sidebar, .back, .post-nav, .comments,
-    .series-navigation, .skip-link, .site-notice, .unexpected-error, .attachment-status, iframe, video, .video-play, .footnote-backref, .image-viewer, .note-stage > .gallery-arrow) { display: none !important; }
+    .series-navigation, .reader-discussion, .reader-poll, .reading-control, .archive-toggle, .reading-hint, .skip-link, .site-notice, .unexpected-error, .attachment-status, iframe, video, .video-play, .footnote-backref, .image-viewer, .note-stage > .gallery-arrow) { display: none !important; }
   body:has(.article) :is(main, .layout, #content, .article, .prose) { display: block; width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; }
   body:has(.article) #content .article { max-width: 180mm; margin-inline: auto; padding: 8mm 11mm 9mm; }
   .article > h1 { font: bold 25pt/1.12 Georgia, serif; letter-spacing: -.02em; margin: 0; break-after: avoid; }

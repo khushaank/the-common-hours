@@ -204,7 +204,7 @@ export function renderPublicPages(template, { posts, photos, comments = [], imag
       // readable while the selected entries are checked against the server.
       const intro = '<div class="skeleton-main start-skeleton"><div class="section-head"><h1>Start here</h1></div>' +
         startIntroduction + '<div class="skeleton-entry" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>';
-      html = html.replace(/<div class="skeleton-main" aria-hidden="true">[\s\S]*?(?=<div class="skeleton-sidebar")/, () => intro + '\n      ');
+      html = html.replace(/<div class="skeleton-main">[\s\S]*?(?=<div class="skeleton-sidebar")/, () => intro + '\n      ');
     }
     if (!["privacy", "terms"].includes(values.view)) {
       const active = classes.includes("note-page") || values.view === "notes" ? "notes" : ["archive", "series", "topics"].includes(values.view) ? "archive" : values.view === "start" ? "start" : "journal";

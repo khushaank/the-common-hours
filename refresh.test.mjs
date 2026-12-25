@@ -8,6 +8,20 @@ import { photoTitle } from "./shared/photo-text.js";
 const template = await readFile(new URL("./blog/index.html", import.meta.url), "utf8");
 const photosSource = await readFile(new URL("./blog/photos.js", import.meta.url), "utf8");
 
+test("dragging selected text does not throw while image and link dragging remains disabled", async () => {
+  const source = await readFile(new URL("./blog/start.js", import.meta.url), "utf8");
+  const handlers = new Map();
+  class Element { closest() { return this; } }
+  runInNewContext(source.slice(source.indexOf('document.addEventListener("contextmenu"'), source.indexOf("const route =")), {
+    Element, document: { addEventListener: (type, handler) => handlers.set(type, handler) },
+  });
+  let prevented = false;
+  handlers.get("dragstart")({ target: {}, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  handlers.get("dragstart")({ target: new Element(), preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+});
+
 test("prebuilt pages include a loading skeleton alongside the readable snapshot", () => {
   const pages = renderPublicPages(template, { posts: [], photos: [], images: new Map(), files: new Map() });
   const home = pages.get("index.html");
