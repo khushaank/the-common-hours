@@ -92,3 +92,8 @@ export async function loadCatalog(api, listFiles) {
   });
   return [...images, ...attachments, ...carousels].sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || b.id.localeCompare(a.id));
 }
+
+export function addedDate(value) {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(date) : "";
+}

@@ -1,5 +1,6 @@
 import { imageSource, missingFeature, showFailure } from "./common.js";
-import { carouselSummary, loadCatalog } from "./media-catalog.js";
+import { addedDate, carouselSummary, loadCatalog } from "./media-catalog.js";
+import { loadLinks, youtubeThumbnail } from "./media-links.js";
 import { coverPhoto } from "./carousel.js";
 import { isSupportedImage, promptImageAlt } from "./editor-tools.js";
 import { confirmDelete } from "./confirm-delete.js";
@@ -34,6 +35,8 @@ export function setupMediaEditor(api, storage) {
   const save = form.querySelector('[type="submit"]');
   const message = document.querySelector("#media-edit-status");
   let catalog = [];
+  let links = [];
+  let linksError = false;
   let limit = pageSize;
   let selected;
   let revision = 0;
@@ -74,12 +77,11 @@ export function setupMediaEditor(api, storage) {
   function render() {
     observer?.disconnect();
     const query = search.value.trim().toLowerCase();
-    const grouped = new Set(catalog.filter(asset => asset.kind === "carousel").flatMap(asset => asset.photos.map(photo => photo.id)));
-    const matches = catalog.filter(asset =>
-      (filter.value === "all" ? asset.kind !== "image" || !grouped.has(asset.id) : filter.value === asset.type) &&
-      [asset.title, asset.original, asset.alt, asset.kind === "file" ? asset.description : "", asset.photos?.map(photo => photo.alt).join(" ")]
+    const matches = (filter.value === "links" ? links : catalog).filter(asset =>
+      (filter.value === "all" || filter.value === "links" || (filter.value === "files" && asset.kind === "file" && asset.type !== "pdf") || filter.value === asset.type) &&
+      [asset.title, asset.url, asset.original, asset.alt, asset.kind === "file" ? asset.description : "", asset.photos?.map(photo => photo.alt).join(" ")]
         .some(value => value?.toLowerCase().includes(query)));
-    status.textContent = matches.length ? matches.length + (matches.length === 1 ? " item" : " items") : "No media matches.";
+    status.textContent = filter.value === "links" && linksError ? "Links could not load. Refresh Media to try again." : matches.length ? matches.length + (matches.length === 1 ? " item" : " items") : filter.value === "links" ? "No links found in entries or notes." : "No media matches.";
     grid.replaceChildren();
     more.hidden = matches.length <= limit;
     if (typeof IntersectionObserver === "function") {
@@ -94,6 +96,38 @@ export function setupMediaEditor(api, storage) {
       });
     }
     for (const asset of matches.slice(0, limit)) {
+      if (asset.kind === "link") {
+        const link = document.createElement("a");
+        link.className = "media-link-card";
+        link.href = asset.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        const frame = document.createElement("span");
+        frame.className = "media-thumbnail link-thumbnail";
+        const badge = document.createElement("span");
+        badge.className = "link-badge";
+        badge.dataset.brand = asset.brand;
+        badge.textContent = ({ youtube: "▶", drive: "▲", linkedin: "in", instagram: "◎", github: "GH", website: "↗" })[asset.brand];
+        frame.append(badge);
+        const thumbnail = youtubeThumbnail(asset.url);
+        if (thumbnail) {
+          const image = document.createElement("img");
+          image.alt = "";
+          image.loading = "lazy";
+          image.referrerPolicy = "no-referrer";
+          image.addEventListener("error", () => image.remove());
+          image.src = thumbnail;
+          frame.prepend(image);
+          frame.classList.add("has-link-thumbnail");
+        }
+        const title = document.createElement("strong");
+        title.textContent = asset.title;
+        const address = document.createElement("small");
+        address.textContent = asset.url;
+        link.append(frame, title, address);
+        grid.append(link);
+        continue;
+      }
       const button = document.createElement("button");
       const name = document.createElement("strong");
       const type = document.createElement("small");
@@ -127,7 +161,18 @@ export function setupMediaEditor(api, storage) {
           else void showCover(frame, asset.id);
         }
       }
-      button.append(frame, name, type);
+      const metadata = document.createElement("span");
+      metadata.className = "media-meta";
+      metadata.append(type);
+      const date = addedDate(asset.created_at);
+      if (date) {
+        const added = document.createElement("time");
+        added.dateTime = asset.created_at;
+        added.textContent = date;
+        added.title = "Date added";
+        metadata.append(added);
+      }
+      button.append(frame, name, metadata);
       button.addEventListener("click", () => asset.kind === "carousel" ? openCarousel(asset.id, button) : edit(asset));
       grid.append(button);
     }
@@ -154,9 +199,14 @@ export function setupMediaEditor(api, storage) {
     }
     pending = (async () => {
       try {
-        const assets = await loadCatalog(api, storage.list);
+        const [assets, linkResult] = await Promise.all([
+          loadCatalog(api, storage.list),
+          loadLinks(api).then(value => ({ value }), () => ({ error: true })),
+        ]);
         if (loading !== revision) return;
         catalog = assets;
+        links = linkResult.value || [];
+        linksError = Boolean(linkResult.error);
         loaded = true;
         render();
       } catch {
@@ -293,6 +343,7 @@ export function setupMediaEditor(api, storage) {
       stale = true;
       observer?.disconnect();
       catalog = [];
+      links = [];
       previews.clear();
       covers.clear();
       grid.replaceChildren();

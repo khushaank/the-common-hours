@@ -1,11 +1,13 @@
 import { imageSource } from "./common.js";
-import { loadCatalog } from "./media-catalog.js";
+import { addedDate, loadCatalog } from "./media-catalog.js";
 
 const pageSize = 12;
 
 export function setupImageLibrary(api, loadImage, upload, describe) {
   const dialog = document.querySelector("#library-dialog");
   const search = document.querySelector("#library-search");
+  const searchToggle = document.querySelector("#library-search-toggle");
+  const searchWrap = document.querySelector("#library-search-wrap");
   const grid = document.querySelector("#library-results");
   const status = document.querySelector("#library-status");
   const more = document.querySelector("#library-more");
@@ -47,11 +49,20 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
       picture.setAttribute("aria-busy", "true");
       label.textContent = image.title || image.alt || "Untitled image";
       button.append(picture, label);
-      if (image.alt && image.alt !== label.textContent) {
-        const description = document.createElement("small");
-        description.textContent = image.alt;
-        button.append(description);
+      const metadata = document.createElement("small");
+      metadata.className = "media-meta";
+      const date = addedDate(image.created_at);
+      const kind = document.createElement("span");
+      kind.textContent = "Image";
+      metadata.append(kind);
+      if (date) {
+        const added = document.createElement("time");
+        added.dateTime = image.created_at;
+        added.textContent = date;
+        added.title = "Date added";
+        metadata.append(added);
       }
+      button.append(metadata);
       button.addEventListener("click", () => {
         try { pick(image); dialog.close(); }
         catch (error) { status.textContent = error.message; }
@@ -75,6 +86,12 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
     finally { picture.removeAttribute("aria-busy"); }
   }
 
+  searchToggle.addEventListener("click", () => {
+    searchWrap.hidden = !searchWrap.hidden;
+    searchToggle.setAttribute("aria-expanded", String(!searchWrap.hidden));
+    if (!searchWrap.hidden) search.focus();
+    else { search.value = ""; limit = pageSize; render(); }
+  });
   search.addEventListener("input", () => { limit = pageSize; render(); });
   add.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", async () => {
@@ -122,6 +139,8 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
     images = [];
     limit = pageSize;
     search.value = "";
+    searchWrap.hidden = true;
+    searchToggle.setAttribute("aria-expanded", "false");
     search.disabled = add.disabled = true;
     more.hidden = true;
     status.textContent = "Loading images…";

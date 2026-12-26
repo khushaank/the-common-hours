@@ -1981,6 +1981,7 @@ async function openMedia() {
         await api("asset_details?kind=eq.file&asset_id=eq." + asset.id, { method: "DELETE" });
       },
     });
+    media.invalidate();
     await media.load();
   } catch {
     showFailure(document.querySelector("#media-status"), "Media could not open.", openMedia);

@@ -7,7 +7,7 @@ export const blogFiles = [
   "LICENSE-Newsreader.txt", "LICENSE-Instrument-Sans.txt", "LICENSE-Instrument-Serif.txt",
 ];
 export const adminFiles = [
-  "index.html", "logo.png", "style.css", "desk-start.js", "desk.js", "editor-tools.js", "photo-tools.js", "image-library.js", "media-catalog.js", "media-editor.js", "carousel-editor.js", "stats.js", "confirm-delete.js",
+  "index.html", "logo.png", "style.css", "desk-start.js", "desk.js", "editor-tools.js", "photo-tools.js", "image-library.js", "media-catalog.js", "media-editor.js", "media-links.js", "carousel-editor.js", "stats.js", "confirm-delete.js",
   "visual-editor.js", "editor-extras.js", "pdf-thumbnail.js", "turndown.js", "pdf-engine.js", "pdf-worker.js", "LICENSE-turndown.txt", "LICENSE-pdfjs.txt",
   "activity-record.js", "activity-store.js", "activity-auth.html", "activity-auth.js",
   "serif.woff2", "sans.woff2", "sans-semibold.woff2", "LICENSE-DM-Sans.txt", "LICENSE-Instrument-Serif.txt",

@@ -692,3 +692,27 @@ p.entry-stats-detail { margin-top: 10px; }
 .editor-media-content .video-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .editor-media-content .video-play-label { position: relative; z-index: 1; }
 .editor-media-content .video-link { margin: 10px 0 0; }
+
+#library-search-wrap { margin: 14px 0 20px; }
+#library-search-wrap label { display: block; margin-bottom: 8px; }
+#library-search-wrap input { width: 100%; }
+#library-dialog .body-heading { margin-bottom: 18px; }
+.library-grid > button, .media-link-card { min-width: 0; }
+.library-grid > button > strong, .media-link-card strong, .media-link-card small {
+  min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow-wrap: anywhere;
+}
+.media-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; color: var(--muted); font-size: .8em; }
+.media-meta time { white-space: nowrap; font-size: .9em; }
+.media-link-card { display: grid; align-content: start; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; color: inherit; text-decoration: none; }
+.media-link-card:hover { background: var(--soft); }
+.media-link-card small { color: var(--muted); }
+.link-badge { display: grid; place-items: center; width: 56px; height: 48px; border-radius: 10px; background: #526258; color: white; font: bold 24px system-ui, sans-serif; }
+.link-badge[data-brand="youtube"] { background: #e62117; }
+.link-badge[data-brand="drive"] { background: #4285f4; color: #fbbc04; }
+.link-badge[data-brand="linkedin"] { background: #0a66c2; }
+.link-badge[data-brand="instagram"] { background: #b33887; }
+.link-badge[data-brand="github"] { background: #24292f; font-size: 18px; }
+.link-thumbnail.has-link-thumbnail { position: relative; }
+.link-thumbnail.has-link-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.link-thumbnail.has-link-thumbnail .link-badge { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 23px; border-radius: 5px; font-size: 14px; }

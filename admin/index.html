@@ -253,7 +253,7 @@
             <label>Search media <input type="search" id="media-search" autocomplete="off"></label>
             <label>Type <select id="media-filter">
               <option value="all">All media</option><option value="image">Images</option><option value="carousel">Carousels</option>
-              <option value="audio">Audio</option><option value="pdf">PDFs</option><option value="document">Documents</option><option value="file">Other files</option>
+              <option value="links">Links</option><option value="files">Files</option><option value="audio">Audio</option><option value="pdf">PDFs</option><option value="document">Documents</option><option value="file">Other files</option>
             </select></label>
           </div>
           <div id="media-status" role="status"></div>
@@ -404,9 +404,9 @@
     </form>
   </dialog>
   <dialog id="library-dialog" closedby="any" aria-labelledby="library-title">
-    <div class="body-heading"><h2 id="library-title">Image library</h2><div class="actions"><button type="button" class="icon-button" id="library-add" aria-label="Upload an image" title="Upload an image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="library-close">Close</button></div></div>
+    <div class="body-heading"><h2 id="library-title">Image library</h2><div class="actions"><button type="button" class="icon-button" id="library-search-toggle" aria-label="Search images" aria-expanded="false" aria-controls="library-search-wrap" title="Search images"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button><button type="button" class="icon-button" id="library-add" aria-label="Upload an image" title="Upload an image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="icon-button" id="library-close" aria-label="Close image library" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div></div>
     <input type="file" id="library-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
-    <div class="help-row"><label for="library-search">Find an image</label><span class="field-help"><button type="button" aria-label="Help with the image library" aria-describedby="library-help">i</button><span id="library-help" role="tooltip">Search by title or alt text, then select an image to use it.</span></span></div><input id="library-search" type="search" autocomplete="off" disabled>
+    <div id="library-search-wrap" hidden><label for="library-search">Find an image</label><input id="library-search" type="search" autocomplete="off" disabled></div>
     <p id="library-status" role="status"></p>
     <div id="library-results" class="library-grid"></div>
     <button type="button" id="library-more" hidden>Show more images</button>
