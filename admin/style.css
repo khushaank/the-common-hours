@@ -716,3 +716,4 @@ p.entry-stats-detail { margin-top: 10px; }
 .link-thumbnail.has-link-thumbnail { position: relative; }
 .link-thumbnail.has-link-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
 .link-thumbnail.has-link-thumbnail .link-badge { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 23px; border-radius: 5px; font-size: 14px; }
+#library-back { margin-bottom: 14px; }

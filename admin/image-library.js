@@ -1,5 +1,7 @@
 import { imageSource } from "./common.js";
-import { addedDate, loadCatalog } from "./media-catalog.js";
+import { addedDate, carouselSummary, groupedCatalog, loadCatalog } from "./media-catalog.js";
+
+import { coverPhoto } from "./carousel.js";
 
 const pageSize = 12;
 
@@ -11,9 +13,13 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
   const grid = document.querySelector("#library-results");
   const status = document.querySelector("#library-status");
   const more = document.querySelector("#library-more");
+  const back = document.querySelector("#library-back");
+  const heading = document.querySelector("#library-title");
   const add = document.querySelector("#library-add");
   const fileInput = document.querySelector("#library-file");
   let images = [];
+  let group = null;
+  let picking = false;
   let limit = pageSize;
   let revision = 0;
   let observer;
@@ -24,9 +30,13 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
   function render() {
     observer?.disconnect();
     const query = search.value.trim().toLowerCase();
-    const matching = images.filter(image =>
-      [image.alt, image.title].some(text => text?.toLowerCase().includes(query)));
-    status.textContent = matching.length ? "" : query ? "No images match your search." : "No images have been uploaded yet.";
+    const allImages = new Map(images.filter(item => item.kind === "image").map(item => [item.id, item]));
+    const items = group ? group.photos.map(photo => allImages.get(photo.id)).filter(Boolean) : groupedCatalog(images);
+    const matching = items.filter(image =>
+      [image.alt, image.title, image.photos?.map(photo => photo.alt).join(" ")].some(text => text?.toLowerCase().includes(query)));
+    back.hidden = !group;
+    heading.textContent = group ? group.title || "Carousel" : "Image library";
+    status.textContent = matching.length ? "" : query ? "No images match your search." : group ? "This carousel has no photos." : "No images have been uploaded yet.";
     more.hidden = matching.length <= limit;
     grid.replaceChildren();
     if (typeof IntersectionObserver === "function") {
@@ -42,34 +52,47 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
       const button = document.createElement("button");
       const picture = document.createElement("img");
       const label = document.createElement("strong");
+      const isGroup = image.kind === "carousel";
+      const cover = isGroup ? coverPhoto(image.photos, image.cover_media_id)?.id : image.id;
       button.type = "button";
       picture.alt = "";
-      picture.dataset.id = image.id;
+      picture.dataset.id = cover || "";
       picture.decoding = "async";
-      picture.setAttribute("aria-busy", "true");
-      label.textContent = image.title || image.alt || "Untitled image";
+      if (cover) picture.setAttribute("aria-busy", "true");
+      label.textContent = image.title || image.alt || (isGroup ? "Untitled carousel" : "Untitled image");
       button.append(picture, label);
       const metadata = document.createElement("small");
       metadata.className = "media-meta";
       const date = addedDate(image.created_at);
       const kind = document.createElement("span");
-      kind.textContent = "Image";
+      kind.textContent = isGroup ? carouselSummary(image) : "Image";
       metadata.append(kind);
       if (date) {
         const added = document.createElement("time");
         added.dateTime = image.created_at;
         added.textContent = date;
-        added.title = "Date added";
+        added.title = isGroup ? "Carousel created" : "Date added";
         metadata.append(added);
       }
       button.append(metadata);
-      button.addEventListener("click", () => {
-        try { pick(image); dialog.close(); }
+      button.addEventListener("click", async () => {
+        if (picking) return;
+        if (isGroup) {
+          group = image;
+          search.value = "";
+          limit = pageSize;
+          render();
+          back.focus();
+          return;
+        }
+        picking = true;
+        try { await pick(image); dialog.close(); }
         catch (error) { status.textContent = error.message; }
+        finally { picking = false; }
       });
       grid.append(button);
-      if (observer) observer.observe(picture);
-      else void reveal(picture);
+      if (cover && observer) observer.observe(picture);
+      else if (cover) void reveal(picture);
     }
   }
 
@@ -86,6 +109,13 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
     finally { picture.removeAttribute("aria-busy"); }
   }
 
+  back.addEventListener("click", () => {
+    group = null;
+    search.value = "";
+    limit = pageSize;
+    render();
+    searchToggle.focus();
+  });
   searchToggle.addEventListener("click", () => {
     searchWrap.hidden = !searchWrap.hidden;
     searchToggle.setAttribute("aria-expanded", String(!searchWrap.hidden));
@@ -107,6 +137,7 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
       const image = await upload(file, alt);
       if (revision !== loading) return;
       images.unshift(image);
+      group = null;
       search.value = "";
       search.disabled = false;
       render();
@@ -137,6 +168,7 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
     pick = onPick;
     restoreFocus = onClose;
     images = [];
+    group = null;
     limit = pageSize;
     search.value = "";
     searchWrap.hidden = true;
@@ -148,7 +180,7 @@ export function setupImageLibrary(api, loadImage, upload, describe) {
     grid.replaceChildren(document.querySelector("#media-skeleton").content.cloneNode(true));
     dialog.showModal();
     try {
-      const catalog = await loadCatalog(api);
+      const catalog = await loadCatalog(api, undefined, { includeCarousels: true });
       if (revision !== loading) return;
       images = catalog;
       search.disabled = false;

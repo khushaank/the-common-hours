@@ -45,14 +45,14 @@ export function carouselSummary(asset) {
     (sizes.size === 1 ? " · " + [...sizes][0] : sizes.size > 1 ? " · Mixed resolutions" : "");
 }
 
-export async function loadCatalog(api, listFiles) {
+export async function loadCatalog(api, listFiles, { includeCarousels = Boolean(listFiles) } = {}) {
   const [media, weekly, monthly, details, files, carousels] = await Promise.all([
     readImages(api),
     optionalRows(api, "weekly_photos?select=media_id,title,alt&order=week.desc,created_at.desc,id"),
     optionalRows(api, "photos?select=media_id,alt,caption&order=month.desc"),
     optionalRows(api, "asset_details?select=kind,asset_id,title,description,original_name&order=kind,asset_id"),
     listFiles ? listFiles() : [],
-    listFiles ? readCarouselCatalog(api) : [],
+    includeCarousels ? readCarouselCatalog(api) : [],
   ]);
   const photos = new Map();
   for (const photo of [...weekly, ...monthly.map(row => ({ ...row, title: row.caption }))]) {
@@ -96,4 +96,10 @@ export async function loadCatalog(api, listFiles) {
 export function addedDate(value) {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(date) : "";
+}
+
+// Keep each carousel together while leaving its photos available inside the group.
+export function groupedCatalog(catalog) {
+  const members = new Set(catalog.filter(item => item.kind === "carousel").flatMap(item => item.photos.map(photo => photo.id)));
+  return catalog.filter(item => item.kind !== "image" || !members.has(item.id));
 }

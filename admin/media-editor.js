@@ -1,5 +1,5 @@
 import { imageSource, missingFeature, showFailure } from "./common.js";
-import { addedDate, carouselSummary, loadCatalog } from "./media-catalog.js";
+import { addedDate, carouselSummary, groupedCatalog, loadCatalog } from "./media-catalog.js";
 import { loadLinks, youtubeThumbnail } from "./media-links.js";
 import { coverPhoto } from "./carousel.js";
 import { isSupportedImage, promptImageAlt } from "./editor-tools.js";
@@ -77,7 +77,7 @@ export function setupMediaEditor(api, storage) {
   function render() {
     observer?.disconnect();
     const query = search.value.trim().toLowerCase();
-    const matches = (filter.value === "links" ? links : catalog).filter(asset =>
+    const matches = (filter.value === "links" ? links : groupedCatalog(catalog)).filter(asset =>
       (filter.value === "all" || filter.value === "links" || (filter.value === "files" && asset.kind === "file" && asset.type !== "pdf") || filter.value === asset.type) &&
       [asset.title, asset.url, asset.original, asset.alt, asset.kind === "file" ? asset.description : "", asset.photos?.map(photo => photo.alt).join(" ")]
         .some(value => value?.toLowerCase().includes(query)));
