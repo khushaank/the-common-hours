@@ -7,7 +7,7 @@ import { generatedFile, loadPublicSnapshot, renderPublicPages } from "./prerende
 import { pageHref, pageParams } from "./shared/page-url.js";
 import { escape, markdownMarker, searchExcerpt } from "./shared/text.js";
 import { renderFeed } from "./feed.mjs";
-import { archiveEntries, archivePageSize, renderArchive } from "./shared/archive.js";
+import { archiveEntries, archivePageSize, renderArchive, renderNotes } from "./shared/archive.js";
 import { photoText, publicPhoto } from "./shared/photo-text.js";
 import { writeNote } from "./shared/note.js";
 import { carouselMarkup } from "./shared/carousel.js";
@@ -17,6 +17,13 @@ const initialRouteScript = template.match(/<script>(.*?)<\/script>/is)[1];
 const imageId = "12345678-1234-1234-1234-123456789abc";
 const post = { id: "one", slug: "first-entry", title: '$& <a "title">', excerpt: '$& An "excerpt"', tag: "Notes", published_on: "2026-11-16", body: markdownMarker + '**Hello**\n\n![An image](media:' + imageId + ' "A caption")\n\n<script>alert(1)</script>\n\n[Old entry](?post=first-entry)', start_here: true, photo_essay: true, collection: "Places", collection_intro: "A collection" };
 const photo = { id: imageId, media_id: imageId, title: '$& "A photograph"', alt: "An image", description: "The description", week: "1900-01-01", created_at: "2026-11-16T00:00:00Z" };
+
+test("the Notes loading view keeps the same masthead as the published feed", () => {
+  const loadingMast = template.match(/<div class="skeleton-note-heading">(.*?)<\/div>/s)?.[1];
+  const publishedMast = renderNotes([], () => "").match(/<header class="notes-mast">.*?<\/header>/s)?.[0];
+  assert.ok(loadingMast);
+  assert.equal(loadingMast, publishedMast);
+});
 
 test("static pages contain readable content, public links, safe formatting, and distinct metadata", () => {
   const pages = renderPublicPages(template, {

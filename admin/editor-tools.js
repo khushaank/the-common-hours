@@ -119,11 +119,40 @@ export async function uploadImage(api, file, alt) {
 
 export const loadImage = readMediaImage;
 
-export function setupEditorTools(editor, api, attachments, getEntries, getReferences = () => []) {
+export function setupEditorTools(editor, api, attachments, getEntries, getReferences = () => [], books = null) {
   const body = editor.elements.namedItem("body");
   const dialog = document.querySelector("#insert-dialog");
   const insert = document.querySelector("#insert-form");
   const insertStatus = document.querySelector("#insert-status");
+  const quoteLibrary = document.querySelector("#quote-library");
+  const quoteBook = document.querySelector("#quote-book");
+  const quoteSaved = document.querySelector("#quote-saved");
+  const quoteLibraryStatus = document.querySelector("#quote-library-status");
+  let quoteBooks = [];
+  let quoteRevision = 0;
+  document.querySelector("#quote-add-book").addEventListener("click", () => {
+    if (!books) return;
+    const dialog = document.querySelector("#book-dialog");
+    dialog.addEventListener("close", () => {
+      if (insertion?.type !== "quote") return;
+      const previous = quoteBook.value;
+      quoteBooks = books.get();
+      quoteBook.replaceChildren(new Option("No book", ""));
+      for (const book of quoteBooks) quoteBook.add(new Option([book.title || "Untitled book", book.author].filter(Boolean).join(" — "), book.id));
+      quoteBook.value = previous;
+    }, { once: true });
+    books.add();
+  });
+  quoteBook.addEventListener("change", () => {
+    const book = quoteBooks.find(item => item.id === quoteBook.value);
+    quoteSaved.replaceChildren(new Option("Write a quote", ""));
+    for (const [index, quote] of (book?.quotes || []).entries()) quoteSaved.add(new Option(quote.slice(0, 100), String(index)));
+    insert.elements.namedItem("label").value = book ? [book.title, book.author].filter(Boolean).join(" — ") : "";
+  });
+  quoteSaved.addEventListener("change", () => {
+    const book = quoteBooks.find(item => item.id === quoteBook.value);
+    if (book && quoteSaved.value !== "") insert.elements.namedItem("block_text").value = book.quotes[Number(quoteSaved.value)] || "";
+  });
   const cancel = document.querySelector("#cancel-insert");
   const previewBody = document.querySelector("#preview-body");
   const writePanel = document.querySelector("#write-panel");
@@ -473,8 +502,22 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
     }
 
     insertion = { type, start, end };
+    const revision = ++quoteRevision;
+    quoteLibrary.hidden = type !== "quote";
+    if (type === "quote") {
+      quoteBooks = [];
+      quoteBook.replaceChildren(new Option("No book", ""));
+      quoteSaved.replaceChildren(new Option("Write a quote", ""));
+      quoteLibraryStatus.textContent = books ? "Loading books…" : "";
+      if (books) void books.load().then(() => {
+        if (revision !== quoteRevision) return;
+        quoteBooks = books.get();
+        for (const book of quoteBooks) quoteBook.add(new Option([book.title || "Untitled book", book.author].filter(Boolean).join(" — "), book.id));
+        quoteLibraryStatus.textContent = "";
+      }).catch(() => { if (revision === quoteRevision) quoteLibraryStatus.textContent = "Books could not load. You can still write a quote."; });
+    }
     insert.reset();
-    insert.elements.namedItem("label").value = selected;
+    insert.elements.namedItem("label").value = type === "quote" ? "" : selected;
     attachmentId = undefined;
     insertStatus.textContent = "";
     document.querySelector("#insert-title").textContent = type === "video" ? "Embed video" :

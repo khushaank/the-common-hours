@@ -736,3 +736,14 @@ p.entry-stats-detail { margin-top: 10px; }
 .change-line > span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
 .change-line[data-change="added"] { background: #ddf4df; color: #174c24; }
 .change-line[data-change="removed"] { background: #fbe4e2; color: #812920; }
+
+.book-row { display: flex; align-items: center; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.book-row > div:first-of-type { flex: 1; min-width: 0; }
+.book-row h2 { font-size: 28px; }
+.book-row p { margin: 4px 0; color: var(--muted); }
+.book-cover { width: 64px; height: 88px; object-fit: cover; border-radius: 3px; }
+#book-quotes > div { margin-block: 12px; }
+#quote-library { margin-block: 12px; }
+
+.book-remove-cover { display: flex; align-items: center; gap: 8px; }
+.book-remove-cover input { width: auto; }

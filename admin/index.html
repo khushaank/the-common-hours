@@ -68,6 +68,7 @@
       <button type="button" aria-pressed="false" data-section="notes" aria-label="Notes" title="Notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v11l-5 5H5ZM14 20v-5h5M8 8h8M8 12h5"/></svg><span class="nav-label">Notes</span></button>
       <button type="button" aria-pressed="false" data-section="site" aria-label="Photos" title="Photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></svg><span class="nav-label">Photos</span></button>
       <button type="button" aria-pressed="false" data-section="media" aria-label="Media" title="Media"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7 4.8l10 5.5v8.5"/></svg><span class="nav-label">Media</span></button>
+      <button type="button" aria-pressed="false" data-section="books" aria-label="Books" title="Books"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4ZM20 4h-4a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h4Z"/></svg><span class="nav-label">Books</span></button>
       <button type="button" aria-pressed="false" data-section="references" aria-label="References" title="References"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7m2.2 6.8a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span class="nav-label">References</span></button>
       <button type="button" aria-pressed="false" data-section="comments" aria-label="Comments" title="Comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-13 8l-5 2 1-6A9 9 0 1 1 21 11Z"/></svg><span class="nav-label">Comments</span></button>
       <button type="button" aria-pressed="false" data-section="inbox" aria-label="Inbox" title="Inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-13 8l-5 2 1-6A9 9 0 1 1 21 11Z"/></svg><span class="nav-label">Inbox</span></button>
@@ -262,6 +263,11 @@
           <button type="button" id="media-more" hidden>Show more</button>
         </div>
       </section>
+      <section id="books-panel" data-desk-panel hidden>
+        <div class="section-heading"><h1>Books</h1><div class="actions"><button type="button" id="refresh-books">Refresh</button><button type="button" class="primary" id="add-book">Add book</button></div></div>
+        <div id="books-status" role="status"></div>
+        <section class="card"><p class="muted">Save books and quotes to reuse in entries and notes.</p><div id="books-list"></div></section>
+      </section>
       <section id="references-panel" data-desk-panel hidden>
         <div class="section-heading"><div class="help-row"><h1>References</h1><span class="field-help"><button type="button" aria-label="Help with References" aria-describedby="reference-help">i</button><span id="reference-help" role="tooltip">Save links to external sites or specific public pages. Type @ in the entry body to find a saved shortcut or published entry.</span></span></div><div class="actions"><button type="button" id="refresh-references">Refresh</button><button type="button" class="primary" id="add-reference" aria-haspopup="dialog" aria-controls="reference-dialog">Add reference</button></div></div>
         <div id="reference-status" role="status"></div>
@@ -341,12 +347,26 @@
     <div class="media-skeleton" aria-hidden="true"><span></span><span></span></div>
   </template>
   <dialog id="editor-media-dialog" aria-label="Media preview" closedby="any"><div class="editor-media-header"><span>Media preview</span><button type="button" class="icon-button" aria-label="Close preview" title="Close preview">×</button></div><div class="editor-media-content"></div></dialog>
+  <dialog id="book-dialog" closedby="any" aria-labelledby="book-title">
+    <form id="book-form">
+      <div class="body-heading"><h2 id="book-title">Add book</h2><button type="button" id="book-cancel">Close</button></div>
+      <label>Title (optional) <input name="title" maxlength="200"></label>
+      <label>Author (optional) <input name="author" maxlength="200"></label>
+      <label>Cover (optional) <input name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
+      <label class="book-remove-cover"><input name="remove_cover" type="checkbox"> Remove current cover</label>
+      <div class="body-heading"><h3>Quotes (optional)</h3><button type="button" id="book-add-quote">Add quote</button></div>
+      <div id="book-quotes"></div>
+      <p id="book-form-status" role="status"></p>
+      <button type="submit" class="primary">Save book</button>
+    </form>
+  </dialog>
   <dialog id="insert-dialog" closedby="any" aria-labelledby="insert-title">
     <form id="insert-form" method="dialog">
       <h2 id="insert-title">Insert</h2>
       <label hidden>Image name <input name="image_name" maxlength="200"></label>
       <label id="insert-label">Link text <input name="label" maxlength="200"></label>
       <label id="insert-url">HTTPS URL <input name="url" type="url" maxlength="2000"></label>
+      <div id="quote-library" hidden><label>Choose a book (optional) <select id="quote-book"><option value="">No book</option></select></label><label>Choose a saved quote (optional) <select id="quote-saved"><option value="">Write a quote</option></select></label><button type="button" id="quote-add-book">Add book</button><p id="quote-library-status" role="status"></p></div>
       <label hidden>Text <textarea name="block_text" rows="7" maxlength="90000"></textarea></label>
       <label id="insert-file" hidden>File <input name="file" type="file"></label>
       <p id="insert-status" role="status"></p>
@@ -405,7 +425,7 @@
     </form>
   </dialog>
   <dialog id="changes-dialog" aria-labelledby="changes-title">
-    <div class="body-heading"><div><h2 id="changes-title">Changes since publication</h2><p class="muted">Compare your current edits with the published version.</p></div><button type="button" class="icon-button" id="changes-close" aria-label="Close changes" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="body-heading"><h2 id="changes-title">Changes since publication</h2><button type="button" class="icon-button" id="changes-close" aria-label="Close changes" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <p id="changes-status" role="status"></p><div id="changes-content"></div>
   </dialog>
   <dialog id="library-dialog" closedby="any" aria-labelledby="library-title">

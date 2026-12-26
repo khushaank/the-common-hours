@@ -261,20 +261,23 @@ test("entry type and status combine with search, and the Notes screen only shows
   const render = runInNewContext(deskSource.slice(deskSource.indexOf("function renderPostList()"), deskSource.indexOf("\nasync function deleteEntry")) + "\nrenderPostList", context);
   list.scrollTop = 240;
   render();
-  assert.equal(list.children.length, 4);
+  assert.equal(list.children.length, 3);
   assert.equal(list.children[0].children[1].textContent, "Untitled");
-  assert.match(list.children[0].children[1].children[0].textContent, /^Saved draft/);
+  assert.match(list.children[0].children[1].children[0].textContent, /^Published · Saved draft/);
+  assert.equal(list.children[0].children[1].children[0].dataset.published, "true");
+  assert.equal(list.children[0].children[2].children[0].disabled, false);
+  assert.equal(list.children[0].children[2].children[1].disabled, false);
   assert.equal(list.scrollTop, 240);
   filter.value = "published";
   search.value = "QUIET";
   render();
   assert.equal(list.children.length, 1);
   assert.equal(list.children[0].children[0].textContent, "1.");
-  assert.equal(list.children[0].children[1].textContent, "Market");
+  assert.equal(list.children[0].children[1].textContent, "Untitled");
   assert.equal(list.children[0].children[1].tabIndex, 0);
   assert.equal(list.children[0].children[2].className, "entry-actions");
   assert.equal(list.children[0].children[2].children.length, 3);
-  assert.equal(count.textContent, "1 of 4 entries");
+  assert.equal(count.textContent, "1 of 3 entries");
   filter.value = "draft";
   render();
   assert.deepEqual(Array.from(list.children, row => row.children[1].textContent), ["Untitled", "Elephant"]);
@@ -288,7 +291,7 @@ test("entry type and status combine with search, and the Notes screen only shows
   search.value = "Missing";
   render();
   assert.equal(list.children[0].textContent, "No matching entries.");
-  assert.equal(count.textContent, "0 of 4 entries");
+  assert.equal(count.textContent, "0 of 3 entries");
   context.listScreen = "notes";
   type.value = "articles";
   search.value = "";
@@ -296,6 +299,24 @@ test("entry type and status combine with search, and the Notes screen only shows
   assert.equal(list.children[0].children[1].textContent, "Footbridge");
   assert.equal(count.textContent, "1 note");
   assert.deepEqual(posts.map(post => post.id), ["one", "two", "three"]);
+});
+
+test("a published note, its cloud draft, and local edits appear as one editable row", () => {
+  const source = { id: "note-id", title: "Published note", tag: "", published: true, is_note: true, note_number: 7, published_on: "2026-11-01" };
+  const cloud = { id: "draft:note-id", slot: "note-id", source, title: "Saved note", tag: "", published: false, is_note: true, note_number: 7, saved_at: "2026-11-02", published_on: "2026-11-02" };
+  const local = { ...cloud, id: "local:draft:note-id", slot: "draft:note-id", local: true, title: "Latest edit", saved_at: "2026-11-03", published_on: "2026-11-03" };
+  const list = element(), count = element(), filter = { value: "all" };
+  const context = { postList: list, search: { value: "" }, entryFilter: filter, entryType: { value: "all" }, listScreen: "notes",
+    posts: [source], drafts: [cloud], localDrafts: () => [local], draftEntry: row => row, selectedEntry: undefined,
+    document: { querySelector: () => count, createElement: element, addEventListener() {} } };
+  const render = runInNewContext(deskSource.slice(deskSource.indexOf("function renderPostList()"), deskSource.indexOf("\nasync function deleteEntry")) + "\nrenderPostList", context);
+  for (const state of ["all", "published", "draft"]) {
+    filter.value = state; render();
+    assert.equal(list.children.length, 1);
+    assert.equal(list.children[0].children[1].textContent, "Latest edit");
+    assert.match(list.children[0].children[1].children[0].textContent, /^Published · On-device draft/);
+    assert.equal(list.children[0].children[2].children[1].disabled, false);
+  }
 });
 
 test("entry arrows and mouse movement share one saved selection without intercepting form controls", () => {

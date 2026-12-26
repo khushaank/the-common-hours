@@ -9,6 +9,7 @@ import { setupShortcuts } from "./keyboard.js";
 import { pageHref } from "./page-url.js";
 import { confirmDelete } from "./confirm-delete.js";
 import { diffLines } from "./change-view.js";
+import { setupBooks } from "./books.js";
 
 if (window.top !== window.self) {
   document.body.replaceChildren();
@@ -150,12 +151,13 @@ document.addEventListener("keydown", event => {
   help.setAttribute("data-dismissed", "");
   event.preventDefault();
 }, true);
+const books = setupBooks(api, uploadMedia, confirmDelete, isSupportedImage);
 const editorTools = setupEditorTools(editor, api, {
   upload: uploadFile,
   uploadMedia,
   download: async id => fetchAttachment(id, await sessionToken()),
   carousel: openCarousels,
-}, () => posts, () => references);
+}, () => posts, () => references, books);
 
 function syncPollChoices() {
   const inputs = [...pollChoices.querySelectorAll("input")];
@@ -497,7 +499,7 @@ viewChangesButton.addEventListener("click", async () => {
       section.append(title, list);
       changesContent.append(section);
     }
-    changesStatus.textContent = count ? "Removed lines are red; added lines are green." : "No changes from the published version.";
+    changesStatus.textContent = count ? "" : "No changes from the published version.";
   } catch {
     if (revision === changesRevision) changesStatus.textContent = "The published version could not load. Close this view and try again.";
   }
@@ -663,15 +665,21 @@ function renderPostList() {
   postList.replaceChildren();
   const term = search.value.trim().toLowerCase();
   const draftEntries = [...localDrafts(), ...drafts].map(draftEntry);
-  const linkedDrafts = new Set(draftEntries.map(draft => draft.source?.id));
+  const groupedDrafts = new Map();
+  for (const draft of draftEntries) {
+    const key = draft.source?.id || draft.slot.replace(/^draft:/, "");
+    const previous = groupedDrafts.get(key);
+    if (!previous || (draft.saved_at || draft.published_on) > (previous.saved_at || previous.published_on)) groupedDrafts.set(key, draft);
+  }
+  const linkedDrafts = new Set([...groupedDrafts.values()].map(draft => draft.source?.id));
   const notesOnly = listScreen === "notes";
-  const entries = [...draftEntries, ...posts.filter(post => post.published || !linkedDrafts.has(post.id))]
+  const entries = [...groupedDrafts.values(), ...posts.filter(post => !linkedDrafts.has(post.id))]
     .filter(post => !notesOnly || post.is_note);
   const type = notesOnly ? "all" : entryType.value;
   const filtered = entries.filter(post =>
     (type === "all" || Boolean(post.is_note) === (type === "notes")) &&
-    (entryFilter.value === "all" || post.published === (entryFilter.value === "published")) &&
-    (!term || post.title.toLowerCase().includes(term) || post.tag.toLowerCase().includes(term)));
+    (entryFilter.value === "all" || (entryFilter.value === "published" ? post.published || post.source?.published : !post.published)) &&
+    (!term || [post.title, post.tag, post.source?.title, post.source?.tag].some(value => value?.toLowerCase().includes(term))));
   const tabStop = filtered.find(post => post.id === selectedEntry)?.id || filtered[0]?.id;
   const label = notesOnly ? (entries.length === 1 ? " note" : " notes") : (entries.length === 1 ? " entry" : " entries");
   document.querySelector("#entry-count").textContent = (filtered.length !== entries.length ? filtered.length + " of " : "") + entries.length + label;
@@ -693,23 +701,26 @@ function renderPostList() {
     button.tabIndex = post.id === tabStop ? 0 : -1;
     const state = document.createElement("small");
     button.textContent = post.title;
-    const stateLabel = post.published ? "Published" : post.local ? "On-device draft" : post.slot ? "Saved draft" : "Draft";
+    const published = post.published ? post : post.source?.published ? post.source : null;
+    const stateLabel = published && post.slot ? "Published · " + (post.local ? "On-device draft" : "Saved draft") :
+      published ? "Published" : post.local ? "On-device draft" : post.slot ? "Saved draft" : "Draft";
     state.textContent = (post.is_note && !notesOnly ? "Note · " : "") + stateLabel + " · " + post.published_on;
-    state.dataset.published = String(post.published);
+    state.dataset.published = String(Boolean(published));
     button.append(state);
     if (post.id === selectedEntry) button.setAttribute("aria-current", "true");
     button.addEventListener("click", () => editEntry(post, button));
-    const share = entryIcon(post.published ? "Share" : "Generate preview link for", post, "M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2");
-    share.disabled = Boolean(post.local);
-    if (post.local) share.title = "Save this draft to share a preview link";
-    share.addEventListener("click", () => shareEntry(post, share));
-    const remove = entryIcon("Delete", post, "M4 7h16m-10 0V4h4v3M7 7l1 13h8l1-13m-6-9v4m2-4v4");
+    const shareTarget = published || post;
+    const share = entryIcon(published ? "Share" : "Generate preview link for", post, "M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2");
+    share.disabled = Boolean(post.local && !published);
+    if (share.disabled) share.title = "Save this draft to share a preview link";
+    share.addEventListener("click", () => shareEntry(shareTarget, share));
+    const remove = entryIcon(published && post.slot ? "Delete draft for" : "Delete", post, "M4 7h16m-10 0V4h4v3M7 7l1 13h8l1-13m-6-9v4m2-4v4");
     remove.addEventListener("click", () => deleteEntry(post, remove));
     const report = entryIcon("View stats for", post, "M4 19h16M7 16v-4m5 4V5m5 11V9");
-    report.disabled = !post.published;
+    report.disabled = !published;
     report.addEventListener("click", () => {
       if (busy || !canLeaveDraft()) return;
-      statsPost = post;
+      statsPost = published;
       rememberEntry(post.id);
       openSection("entry-stats", true);
       document.querySelector("#entry-stats-title").focus({ preventScroll: true });
@@ -784,8 +795,10 @@ function entryIcon(action, post, path) {
 }
 
 async function deleteEntry(post, button) {
-  if (!await confirmDelete('Delete “' + post.title + '”?',
-    "This permanently deletes the entry." + (post.published ? " Its comments will stay in the desk." : ""))) return;
+  const linkedPublished = post.source?.published;
+  if (!await confirmDelete((linkedPublished ? 'Delete draft for “' : 'Delete “') + post.title + '”?',
+    linkedPublished ? "This deletes this draft copy. The published entry and any other saved copy will remain." :
+      "This permanently deletes the entry." + (post.published ? " Its comments will stay in the desk." : ""))) return;
   await run(button, async () => {
     if (post.local) localStorage.removeItem(backupKey(post.slot));
     else {
@@ -2100,6 +2113,7 @@ function openSection(section, navigate = false) {
   if (section === "entry-stats") return void showEntryStats(statsPost);
   if (section === "stats") return void openStats();
   if (section === "media") return void openMedia();
+  if (section === "books") return void books.load().catch(() => {});
   if (openedSections.has(section)) return;
   openedSections.add(section);
   if (section === "site") void photoTools.loadPhoto();
