@@ -182,7 +182,11 @@ test("toolbar honors the body limit, passes selected link text, and opens the in
   const menu = editorTools("");
   let picked = false;
   menu.query("#entry-file").click = () => { picked = true; };
-  menu.query(".format-tools").dispatchEvent({ type: "click", target: { closest: () => ({ id: "more-formats" }) } });
+  menu.query("#command-menu").offsetParent = { getBoundingClientRect: () => ({ left: 0, top: 20, width: 800 }) };
+  menu.query("#command-menu").getBoundingClientRect = () => ({ width: 290 });
+  menu.query(".format-tools").dispatchEvent({ type: "click", target: { closest: () => ({ id: "more-formats", getBoundingClientRect: () => ({ left: 720, bottom: 80 }) }) } });
+  assert.equal(menu.query("#command-menu").style.left, "506px");
+  assert.equal(menu.query("#command-menu").style.top, "64px");
   assert.equal(menu.query("#command-menu").hidden, false);
   assert.equal(picked, false);
   assert.ok(menu.query("#command-menu").children.some(button => button.dataset.command === "audio"));
@@ -259,6 +263,7 @@ test("entry type and status combine with search, and the Notes screen only shows
   render();
   assert.equal(list.children.length, 4);
   assert.equal(list.children[0].children[1].textContent, "Untitled");
+  assert.match(list.children[0].children[1].children[0].textContent, /^Saved draft/);
   assert.equal(list.scrollTop, 240);
   filter.value = "published";
   search.value = "QUIET";
@@ -437,20 +442,22 @@ test("a published entry can be copied to a draft and a saved draft is private by
   const draftButton = element();
   const publishButton = element();
   const context = { activePost: { published: true }, activeDraft: undefined, dirty: () => false,
-    draftButton, publishButton, clearDraftButton: element(), shareButton: element(),
+    draftButton, publishButton, clearDraftButton: element(), viewChangesButton: element(), shareButton: element(),
     backupStored: false, busy: false, isNote: false, compactEditor: { matches: false } };
-  const update = runInNewContext(deskSource.slice(deskSource.indexOf("function updatePublishActions("), deskSource.indexOf("function readBackup(")) + "\nupdatePublishActions", context);
+  const update = runInNewContext(deskSource.slice(deskSource.indexOf("function updatePublishActions("), deskSource.indexOf("const changesDialog")) + "\nupdatePublishActions", context);
   update();
   assert.equal(publishButton.hidden, true);
   assert.equal(draftButton.disabled, false);
   assert.equal(context.clearDraftButton.hidden, true);
+  assert.equal(context.viewChangesButton.hidden, true);
   context.dirty = () => true;
   context.backupStored = true;
   update();
-  assert.equal(publishButton.textContent, "Update published entry");
+  assert.equal(publishButton.textContent, "Update entry");
   assert.equal(draftButton.disabled, false);
   assert.equal(draftButton.textContent, "Save draft");
   assert.equal(context.clearDraftButton.hidden, false);
+  assert.equal(context.viewChangesButton.hidden, false);
   context.activePost = undefined;
   context.activeDraft = { source: { published: true } };
   context.dirty = () => false;
@@ -458,6 +465,7 @@ test("a published entry can be copied to a draft and a saved draft is private by
   assert.equal(draftButton.disabled, true);
   assert.equal(draftButton.textContent, "Draft saved");
   assert.equal(publishButton.hidden, false);
+  assert.equal(context.viewChangesButton.hidden, false);
   assert.equal(context.clearDraftButton.hidden, false);
   context.activeDraft = undefined;
   update();
@@ -630,7 +638,9 @@ test("New entry and New note open fresh compositions and keep earlier local draf
   const backups = {
     ["draft:" + first]: { saved_at: "2026-11-24T00:00:00Z", fields: { title: "Earlier entry" } },
     "draft:new-note": { saved_at: "2026-11-23T00:00:00Z", fields: { body: "Earlier note", is_note: "true" } },
-    "draft:draft:server": { saved_at: "2026-11-23T00:00:00Z", fields: { title: "Server draft edit" } },
+    "draft:draft:server": { saved_at: "2026-11-23T00:00:00Z", fields: { title: "Invalid slot" } },
+    "draft:12345678-1234-1234-1234-123456789abc": { saved_at: "2026-11-22T00:00:00Z", fields: { title: "Published edit" } },
+    "draft:draft:12345678-1234-1234-1234-123456789abc": { saved_at: "2026-11-21T00:00:00Z", fields: { body: "Saved note edit", is_note: "true" } },
   };
   const functions = runInNewContext(deskSource.slice(deskSource.indexOf("const localSlotPattern"), deskSource.indexOf("const slot =")) +
     deskSource.slice(deskSource.indexOf("function localDrafts()"), deskSource.indexOf("function removeBackup(")) +
@@ -645,7 +655,7 @@ test("New entry and New note open fresh compositions and keep earlier local draf
   functions.newComposition(element(), false);
   functions.newComposition(element(), true);
   assert.deepEqual(opened, [[undefined, undefined, false, first], [undefined, undefined, true, second]]);
-  assert.deepEqual(Array.from(functions.localDrafts(), row => row.slot), [first, "new-note"]);
+  assert.deepEqual(Array.from(functions.localDrafts(), row => row.slot), [first, "new-note", "12345678-1234-1234-1234-123456789abc", "draft:12345678-1234-1234-1234-123456789abc"]);
 });
 
 test("publishing recency uses published dates, ignores future entries, and handles no publications", () => {
@@ -774,4 +784,38 @@ test("the homepage selection features photos without dates and can unfeature the
   assert.match(paths.at(-1), /weekly_photos\?week=is\.null&featured=eq\.true&id=eq\.photo/);
   assert.equal(saved.featured, false);
   assert.ok(paths.every(path => path.startsWith("weekly_photos?")));
+});
+
+test("status notices can be dismissed and expire five seconds after the latest message", () => {
+  let observer, callback, delay;
+  const message = { textContent: "" };
+  const close = element();
+  const setup = runInNewContext(deskSource.slice(deskSource.indexOf("function setupStatusNotice("), deskSource.indexOf("setupStatusNotice(status,")) + "\nsetupStatusNotice", {
+    MutationObserver: class { constructor(fn) { observer = fn; } observe() {} },
+    setTimeout(fn, ms) { callback = fn; delay = ms; return 1; },
+    clearTimeout() { callback = undefined; },
+  });
+  setup(message, close);
+  message.textContent = "Published version restored.";
+  observer();
+  assert.equal(delay, 5000);
+  callback();
+  assert.equal(message.textContent, "");
+  message.textContent = "Draft saved.";
+  observer();
+  close.dispatchEvent({ type: "click" });
+  assert.equal(message.textContent, "");
+  assert.equal(callback, undefined);
+});
+
+test("local changes to a saved note retain their original source", () => {
+  const source = { id: "12345678-1234-1234-1234-123456789abc", is_note: true, slug: "note", note_number: 3 };
+  const saved = { slot: source.id, fields: { source_post: source.id } };
+  const make = runInNewContext(deskSource.slice(deskSource.indexOf("function draftEntry("), deskSource.indexOf("const draftIcons")) + "\ndraftEntry", {
+    posts: [source], drafts: [saved], readNote: () => ({}), noteTitle: () => "Edited note", slugFromTitle: value => value,
+  });
+  const item = make({ local: true, slot: "draft:" + source.id, fields: { body: "changed" }, saved_at: "2026-12-01T00:00:00Z" });
+  assert.equal(item.source, source);
+  assert.equal(item.is_note, true);
+  assert.equal(item.note_number, 3);
 });

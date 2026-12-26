@@ -189,6 +189,8 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
   function closeMenu() {
     command = undefined;
     menu.hidden = true;
+    menu.style.left = "";
+    menu.style.top = "";
     menu.replaceChildren();
   }
 
@@ -689,6 +691,11 @@ export function setupEditorTools(editor, api, attachments, getEntries, getRefere
       matches = [["library", "Image library"], ["link", "Link"], ...commands];
       active = 0;
       renderMenu();
+      const workspace = menu.offsetParent.getBoundingClientRect();
+      const trigger = button.getBoundingClientRect();
+      const width = menu.getBoundingClientRect().width;
+      menu.style.left = Math.max(4, Math.min(trigger.left - workspace.left, workspace.width - width - 4)) + "px";
+      menu.style.top = Math.max(0, trigger.bottom - workspace.top + 4) + "px";
     } else choose(toolbarFormats.find(([key]) => key === type) || [type, button.getAttribute("aria-label")],
       previewPanel.hidden ? body.value.slice(command.start, command.end) : command.start.toString());
   }

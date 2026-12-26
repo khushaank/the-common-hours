@@ -8,6 +8,7 @@ import { setupPhotoTools } from "./photo-tools.js";
 import { setupShortcuts } from "./keyboard.js";
 import { pageHref } from "./page-url.js";
 import { confirmDelete } from "./confirm-delete.js";
+import { diffLines } from "./change-view.js";
 
 if (window.top !== window.self) {
   document.body.replaceChildren();
@@ -28,6 +29,16 @@ const mfaKey = document.querySelector("#mfa-key");
 const editor = document.querySelector("#editor");
 const desk = document.querySelector("#desk");
 const status = document.querySelector("#status");
+function setupStatusNotice(message, close) {
+  let timer;
+  const dismiss = () => { clearTimeout(timer); message.textContent = ""; };
+  close.addEventListener("click", dismiss);
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    if (message.textContent) timer = setTimeout(dismiss, 5000);
+  }).observe(message, { childList: true, characterData: true, subtree: true });
+}
+setupStatusNotice(status, document.querySelector("#status-close"));
 const postList = document.querySelector("#posts");
 const entryStatus = document.querySelector("#entry-status");
 const comments = document.querySelector("#comments");
@@ -46,6 +57,7 @@ const draftIndicator = document.querySelector("#draft-indicator");
 const draftIcon = draftIndicator.querySelector("path");
 const draftStatus = document.querySelector("#draft-status");
 const clearDraftButton = document.querySelector("#clear-device-draft");
+const viewChangesButton = document.querySelector("#view-changes");
 const deskMenu = document.querySelector("#desk-menu");
 const deskNav = document.querySelector("#desk-nav");
 const sections = [...document.querySelectorAll("[data-section]")];
@@ -324,7 +336,7 @@ const snapshot = () => {
   return JSON.stringify(fields);
 };
 const dirty = () => snapshot() !== baseline;
-const localSlotPattern = /^new(?:-note|-[0-9a-f-]{36})?$/;
+const localSlotPattern = /^(?:new(?:-note|-[0-9a-f-]{36})?|(?:draft:)?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 const slot = () => current || compositionSlot;
 const editingId = () => current || "local:" + compositionSlot;
 const backupKey = (id = slot()) => "common-hours:draft:" + getProjectOrigin() + ":" + draftOwner + ":" + id;
@@ -365,7 +377,9 @@ function renderNoteNumbers(choice = "") {
 }
 
 function draftEntry(row) {
-  const source = posts.find(post => post.id === (row.fields.source_post || row.slot));
+  const serverSlot = row.local && row.slot.startsWith("draft:") ? row.slot.slice(6) : row.slot;
+  const cloud = row.local ? drafts.find(draft => draft.slot === serverSlot) : undefined;
+  const source = posts.find(post => post.id === (row.fields.source_post || cloud?.fields?.source_post || serverSlot));
   const is_note = [true, "true"].includes(row.fields.is_note) || Boolean(source?.is_note);
   const title = is_note ? noteTitle(readNote(row.fields.body)) : row.fields.title?.trim() || "Untitled";
   const slug = source?.slug || slugFromTitle(row.fields.slug || title) || "untitled";
@@ -402,7 +416,8 @@ function updatePublishActions() {
   draftButton.textContent = needsSave ? "Save draft" : activeDraft ? "Draft saved" : "No changes";
   clearDraftButton.hidden = !backupStored || !(activeDraft || activePost);
   const updating = activePost?.published || activeDraft?.source?.published;
-  const publishLabel = updating ? (isNote ? "Update published note" : "Update published entry") : "Publish";
+  viewChangesButton.hidden = !(updating && (changed || activeDraft));
+  const publishLabel = updating ? (isNote ? "Update published note" : "Update entry") : "Publish";
   publishButton.textContent = updating && compactEditor.matches ? "Update" : publishLabel;
   publishButton.setAttribute("aria-label", publishLabel);
   publishButton.hidden = Boolean(activePost?.published) && !changed;
@@ -411,6 +426,82 @@ function updatePublishActions() {
   shareButton.title = label;
   shareButton.setAttribute("aria-label", label);
 }
+
+const changesDialog = document.querySelector("#changes-dialog");
+const changesContent = document.querySelector("#changes-content");
+const changesStatus = document.querySelector("#changes-status");
+let changesRevision = 0;
+document.querySelector("#changes-close").addEventListener("click", () => changesDialog.close());
+changesDialog.addEventListener("close", () => { changesRevision++; viewChangesButton.focus(); });
+
+function noteComparison(body) {
+  const note = readNote(body);
+  const extras = [
+    ...note.photos.map(photo => "Photo: " + (photo.alt || photo.id) + " (" + photo.id + ")"),
+    ...note.carousels.map(id => "Carousel: " + id),
+    ...note.references.map(ref => "Reference: " + ref.title + " (" + ref.slug + ")"),
+  ];
+  return note.text + (extras.length ? "\n\n" + extras.join("\n") : "");
+}
+
+viewChangesButton.addEventListener("click", async () => {
+  const source = activeDraft?.source || activePost;
+  const revision = ++changesRevision;
+  changesContent.replaceChildren();
+  changesStatus.textContent = "Loading published version…";
+  changesDialog.showModal();
+  try {
+    if (!source?.published) { changesStatus.textContent = "There is no published version to compare."; return; }
+    const [published] = await api("posts?id=eq." + source.id);
+    if (revision !== changesRevision) return;
+    if (!published?.published) { changesStatus.textContent = "The published version is no longer available."; return; }
+    const currentFields = entryFields();
+    const fields = [
+      ["Title", published.title, currentFields.title],
+      ["URL slug", published.slug, currentFields.slug],
+      ["Tags", published.tag, currentFields.tag],
+      ["Publication date", published.published_on, currentFields.published_on],
+      ["Excerpt", published.excerpt, currentFields.excerpt],
+      ["Reader prompt", published.reader_prompt, currentFields.reader_prompt],
+      ["Series", published.series, currentFields.series],
+      ["Series part", published.series_order, currentFields.series_order],
+      ["Feature on Start here", String(Boolean(published.start_here)), currentFields.start_here],
+      ["Poll question", published.poll?.question, currentFields.poll_question],
+      ["Poll choices", (published.poll?.options || []).join("\n"), currentFields.poll_options],
+      ["Writing", isNote ? noteComparison(published.body) : (published.body || "").replace(markdownMarker, ""),
+        isNote ? noteComparison(currentFields.body) : currentFields.body],
+    ];
+    let count = 0;
+    for (const [label, before, after] of fields) {
+      if (isNote && ["Title", "URL slug", "Tags", "Excerpt", "Series", "Series part", "Feature on Start here", "Reader prompt"].includes(label)) continue;
+      const lines = diffLines(String(before ?? ""), String(after ?? ""));
+      if (!lines.length) continue;
+      count++;
+      const section = document.createElement("section");
+      section.className = "change-section";
+      const title = document.createElement("h3");
+      title.textContent = label;
+      const list = document.createElement("div");
+      list.className = "change-lines";
+      for (const line of lines) {
+        const row = document.createElement("div");
+        row.className = "change-line";
+        row.dataset.change = line.type;
+        const oldLine = document.createElement("span"); oldLine.textContent = line.old ?? "";
+        const newLine = document.createElement("span"); newLine.textContent = line.new ?? "";
+        const mark = document.createElement("span"); mark.textContent = line.type === "added" ? "+" : line.type === "removed" ? "−" : " ";
+        const text = document.createElement("span"); text.textContent = line.text || " ";
+        row.append(oldLine, newLine, mark, text);
+        list.append(row);
+      }
+      section.append(title, list);
+      changesContent.append(section);
+    }
+    changesStatus.textContent = count ? "Removed lines are red; added lines are green." : "No changes from the published version.";
+  } catch {
+    if (revision === changesRevision) changesStatus.textContent = "The published version could not load. Close this view and try again.";
+  }
+});
 
 function readBackup(id = slot()) {
   try { return JSON.parse(localStorage.getItem(backupKey(id)) || "null"); }
@@ -602,8 +693,8 @@ function renderPostList() {
     button.tabIndex = post.id === tabStop ? 0 : -1;
     const state = document.createElement("small");
     button.textContent = post.title;
-    state.textContent = (post.is_note && !notesOnly ? "Note · " : "") + (post.published ? "Published" : "Draft") + " · " + post.published_on +
-      (post.local ? " · On this device" : post.slot && post.source ? " · " + post.slug + "/draft" : "");
+    const stateLabel = post.published ? "Published" : post.local ? "On-device draft" : post.slot ? "Saved draft" : "Draft";
+    state.textContent = (post.is_note && !notesOnly ? "Note · " : "") + stateLabel + " · " + post.published_on;
     state.dataset.published = String(post.published);
     button.append(state);
     if (post.id === selectedEntry) button.setAttribute("aria-current", "true");
@@ -770,7 +861,15 @@ function editEntry(post, button) {
     if (post.id !== editingId()) {
       if (post.local) {
         rememberEntry(post.id);
-        openEditor(undefined, undefined, post.is_note, post.slot);
+        if (post.slot.startsWith("draft:")) {
+          const saved = drafts.find(draft => draft.slot === post.slot.slice(6));
+          if (!saved) throw new Error("The saved draft is unavailable. Your device draft was kept.");
+          openEditor(undefined, draftEntry(saved));
+        } else if (post.source) {
+          const [record] = await api("posts?id=eq." + post.source.id);
+          if (!record) throw new Error("The saved entry is unavailable. Your device draft was kept.");
+          openEditor(record);
+        } else openEditor(undefined, undefined, post.is_note, post.slot);
       } else if (post.slot) openEditor(undefined, post);
       else {
         const [record] = await api("posts?id=eq." + post.id);

@@ -24,7 +24,7 @@
       <span class="desk-brand">Writing desk</span>
     </div>
   </header>
-  <p id="status" role="status"></p>
+  <div id="status-notice"><p id="status" role="status"></p><button type="button" class="icon-button" id="status-close" aria-label="Dismiss notification" title="Dismiss notification"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="desk-loading" class="desk-loading" role="status">
     <div class="desk-loading-rail" aria-hidden="true">
       <span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span>
@@ -186,11 +186,12 @@
                   <button type="button" hidden data-format="@carousel" aria-label="Add a photo carousel" title="Add a photo carousel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M3 8v8m18-8v8"/></svg></button>
                   <input type="file" id="entry-file" hidden>
                 </div>
+                <button type="button" id="view-changes" title="Compare with published version" hidden>View changes</button>
                 <button type="button" id="editor-fullscreen" class="icon-button" aria-pressed="false" aria-label="Full screen" title="Full screen">⛶</button>
                 <button type="button" id="more-formats" class="icon-button" aria-label="Insert media or block" title="Insert media or block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/></svg></button>
                 <div class="editor-indicators">
                   <span class="editor-count"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg><span id="word-count">0 words</span></span>
-                  <button type="button" id="clear-device-draft" title="Clear local draft" hidden>Clear local draft</button>
+                  <button type="button" class="icon-button" id="clear-device-draft" aria-label="Clear local draft" title="Clear local draft" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>
                   <span class="draft-indicator" id="draft-indicator" tabindex="0" aria-describedby="draft-status">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
                     <span id="draft-status" role="status"></span>
@@ -402,6 +403,10 @@
       <p id="reference-form-status" role="status"></p>
       <div class="actions"><button type="button" id="cancel-reference">Cancel</button><button type="submit" class="primary">Save reference</button></div>
     </form>
+  </dialog>
+  <dialog id="changes-dialog" aria-labelledby="changes-title">
+    <div class="body-heading"><div><h2 id="changes-title">Changes since publication</h2><p class="muted">Compare your current edits with the published version.</p></div><button type="button" class="icon-button" id="changes-close" aria-label="Close changes" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p id="changes-status" role="status"></p><div id="changes-content"></div>
   </dialog>
   <dialog id="library-dialog" closedby="any" aria-labelledby="library-title">
     <div class="body-heading"><h2 id="library-title">Image library</h2><div class="actions"><button type="button" class="icon-button" id="library-search-toggle" aria-label="Search images" aria-expanded="false" aria-controls="library-search-wrap" title="Search images"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg></button><button type="button" class="icon-button" id="library-add" aria-label="Upload an image" title="Upload an image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="icon-button" id="library-close" aria-label="Close image library" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div></div>
